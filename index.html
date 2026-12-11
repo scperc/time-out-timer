@@ -109,7 +109,7 @@ a{color:inherit}
 <div id="kBlocks" class="blocks-box" aria-hidden="true"></div>
 <div class="tbox"><div class="num" id="kNum">0:00</div><div id="kStatus">No time out</div></div>
 </div>
-<div class="kfoot"><div id="kTap" class="hint" hidden>Tap once to turn on sound</div><div id="kSync" hidden></div></div>
+<div class="kfoot"><div id="kTap" class="hint" hidden>Tap anywhere to allow sound</div><div id="kSync" hidden></div></div>
 <div id="kBar">
 <button id="kSound" class="ghost" aria-pressed="false">Sound off</button>
 <button id="kFull" class="ghost">Full screen</button>
@@ -238,7 +238,7 @@ const CODE_RE=/^[a-z0-9]{20}$/;
 let S=blank(),ref=null,ready=false,chain=Promise.resolve(),view='remote',mode='app',localMode=false,animOK=false,prevPh='',seenLive=false,ac=null,wake=null,barT=null,blks=[],curN=-1,qrWhich='kid';
 const store=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-let sound=store('timeout-sound')!=='off';
+let sound=store('timeout-sound-v2')!=='off';
 
 // family code: lives in the link (?family=...) and in this browser
 let code=new URLSearchParams(location.search).get('family');
@@ -292,7 +292,7 @@ function sndUI(){
   for(const b of document.querySelectorAll('[data-snd]'))b.setAttribute('aria-pressed',String((b.dataset.snd==='on')===sound));
   $('kTap').hidden=!(sound&&!live());
 }
-function setSound(on){sound=on;keep('timeout-sound',on?'on':'off');if(on){unlock();setTimeout(()=>tone(660,0,.3),60)}sndUI()}
+function setSound(on){sound=on;keep('timeout-sound-v2',on?'on':'off');if(on){unlock();setTimeout(()=>tone(660,0,.3),60)}sndUI()}
 const shown=s=>{const p=ph(s);return p==='run'?rem(s):(p==='wait'||p==='paused')?s.bank:0};
 function changed(a,b){const p=ph(b);if(p==='empty'||p==='done'){stopSeq();return}const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d)}
 // Added minutes arrive one at a time, GAP ms apart: a circle, a "ba-dump" and a counting bubble each.
