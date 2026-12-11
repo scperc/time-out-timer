@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time out timer</title>
+<meta name="description" content="A synced time-out timer for a young child: parents add minutes from a phone, and a kid screen shows one circle per minute.">
+<meta name="theme-color" content="#2f6fdb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Time out">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Fredoka;font-weight:600;font-display:swap;src:url(vendor/fonts/fredoka-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Fredoka;font-weight:700;font-display:swap;src:url(vendor/fonts/fredoka-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:400;font-display:swap;src:url(vendor/fonts/nunito-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:600;font-display:swap;src:url(vendor/fonts/nunito-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url(vendor/fonts/nunito-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#1d1a2b;--mute:#686379;--main:#2f6fdb;--sun:#ffc93c;--track:#f1eef6;--line:#dcd7e6;--card:#f8f6fb}
+@media (prefers-color-scheme:dark){:root{--bg:#17141f;--ink:#f4f1fa;--mute:#aaa4bd;--track:#2a2535;--line:#3a3448;--card:#201c2a}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,button,.num{font-family:Fredoka,Nunito,system-ui,sans-serif}
+button{font-size:16px;border:0;border-radius:14px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:600;color:inherit;background:var(--track);touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+a{color:inherit}
+[hidden]{display:none!important}
+.dial{--p:0;--n:1;position:relative;aspect-ratio:1;border-radius:50%;background:var(--track);display:grid;place-items:center}
+.dial .pie{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent calc((1 - var(--p))*1turn),var(--main) 0)}
+.dial.ticks .pie::after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from -.7deg,var(--bg) 0 1.4deg,transparent 0 calc(1turn/var(--n)))}
+.dial .hub{position:relative;width:9%;aspect-ratio:1;border-radius:50%;background:var(--ink)}
+.dial .check{position:absolute;inset:24%;display:none}
+.dial.done .pie{background:var(--sun)}.dial.done .check{display:block}.dial.done .hub{display:none}
+.dial.pop{animation:pop .55s ease-out}
+@keyframes pop{35%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+
+<main id="start" hidden>
+<style>
+#start{max-width:520px;margin:0 auto;padding:48px 20px;min-height:100vh;min-height:100dvh;display:grid;align-content:center;gap:16px}
+#start h1{font-size:40px;line-height:1.05;margin:0;font-weight:600}
+#start p{margin:0;color:var(--mute);font-size:17px}
+#start .big{min-height:56px;font-size:18px;background:var(--main);color:#fff;border-radius:16px}
+#start .demo{display:flex;gap:10px}
+#start .demo i{width:44px;height:44px;border-radius:50%;background:var(--main)}
+#start .demo i:first-child{background:conic-gradient(var(--track) .35turn,var(--main) 0)}
+</style>
+<div class="demo" aria-hidden="true"><i></i><i></i><i></i></div>
+<h1>Time out timer</h1>
+<div id="sNew" hidden>
+<p>Set up your family timer on this phone. Then scan its QR codes with the kid's tablet and any other parent's phone.</p>
+<p style="margin-top:20px"><button class="big" id="sCreate" style="width:100%">Create our family timer</button></p>
+<p style="margin-top:14px;font-size:15px">Already set up on another phone? Scan the QR code under Setup on that phone instead.</p>
+</div>
+<div id="sNoCfg" hidden>
+<p>This copy doesn't have Firebase settings yet, so it can't sync between devices. Follow the steps in README.md to add them to config.js.</p>
+<p style="margin-top:20px"><button class="big" id="sLocal" style="width:100%">Use it on this device only for now</button></p>
+</div>
+</main>
+
+<main id="kid" class="blocks" hidden>
+<style>
+#kid{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;text-align:center;-webkit-user-select:none;user-select:none}
+#kTitle{position:fixed;top:14px;left:0;right:0;font:600 clamp(18px,3vmin,28px)/1.1 Fredoka,sans-serif;color:var(--mute)}
+#kStage{position:relative;display:grid;justify-items:center;align-items:center;gap:4vmin}
+#kid .dial{width:min(34vh,62vw)}
+#kNum{font-size:min(30vw,34vh);line-height:.9;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+#kNum.word{font-size:min(18vw,20vh)}
+#kStatus{font:600 clamp(20px,4vmin,40px)/1.1 Fredoka,sans-serif;color:var(--mute);margin-top:1.5vmin}
+@media (orientation:landscape){
+#kid:not(.blocks) #kStage{grid-template-columns:auto auto;gap:5vw}
+#kid .dial{width:min(28vw,62vh)}
+#kNum{font-size:min(20vw,45vh)}
+#kNum.word{font-size:min(10vw,24vh)}
+}
+#kid.blocks .dial,#kid:not(.blocks) #kBlocks{display:none}
+#kid.blocks .tbox{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:.35em}
+#kid.blocks #kNum{font-size:min(20vw,15vh)}
+#kid.blocks #kNum.word{font-size:min(14vw,12vh)}
+#kid.blocks #kStatus{font-size:clamp(22px,5vmin,48px);margin:0}
+.blocks-box{--s:120px;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--s)*.2)}
+.br{display:flex;gap:calc(var(--s)*.2)}
+.br:nth-child(2n):not(:last-child){margin-bottom:calc(var(--s)*.3)}
+.blk{--f:1;position:relative;width:var(--s);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--track) calc((1 - var(--f))*1turn),var(--main) 0)}
+.blk.used{background:transparent;box-shadow:inset 0 0 0 max(3px,calc(var(--s)*.06)) var(--line)}
+.blk.used::after{content:"";position:absolute;left:38%;top:22%;width:24%;height:44%;border:solid var(--mute);border-width:0 max(3px,calc(var(--s)*.07)) max(3px,calc(var(--s)*.07)) 0;transform:rotate(45deg);border-radius:2px}
+.blk.new{animation:drop .6s ease-out both}
+.blk b{position:absolute;inset:19%;border-radius:50%;background:var(--bg);display:none;place-items:center;font:700 calc(var(--s)*.36)/1 Fredoka,sans-serif;color:var(--ink);letter-spacing:-.02em}
+.blk.cnt b{display:grid}
+@keyframes drop{0%{transform:scale(0);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:none}}
+.bub{position:absolute;top:-6vmin;left:50%;translate:-50% 0;font:700 clamp(28px,7vmin,72px)/1 Fredoka,sans-serif;color:#1d1a2b;background:var(--sun);border-radius:999px;padding:8px 24px;animation:up 1.8s forwards;pointer-events:none;z-index:2;white-space:nowrap}
+.bub.neg{background:var(--track);color:var(--ink)}
+@keyframes up{0%{opacity:0;transform:translateY(24px) scale(.8)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-36px)}}
+#kBar{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 12px}
+.ghost{min-height:44px;padding:0 16px;font-size:14px;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;text-decoration:none;display:inline-flex;align-items:center;font-weight:700}
+.kfoot{position:fixed;bottom:66px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#kSync{font-size:14px;color:var(--mute)}
+.hint{font-size:14px;font-weight:700;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+</style>
+<div id="kTitle" hidden></div>
+<div id="kStage">
+<div class="dial" id="kDial"><div class="pie"></div><div class="hub"></div><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#1d1a2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div id="kBlocks" class="blocks-box" aria-hidden="true"></div>
+<div class="tbox"><div class="num" id="kNum">0:00</div><div id="kStatus">No time out</div></div>
+</div>
+<div class="kfoot"><div id="kTap" class="hint" hidden>Tap once to turn on sound</div><div id="kSync" hidden></div></div>
+<div id="kBar">
+<button id="kSound" class="ghost" aria-pressed="false">Sound off</button>
+<button id="kFull" class="ghost">Full screen</button>
+<a class="ghost" href="#remote">Remote</a>
+</div>
+</main>
+
+<main id="remote" hidden>
+<style>
+#remote{max-width:560px;margin:0 auto;padding:16px 16px 48px}
+#remote header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#remote h1{font-size:24px;line-height:1.1;margin:0;flex:1 1 auto;font-weight:600}
+.pill{font-size:13px;padding:4px 12px;border-radius:999px;background:var(--track);color:var(--mute);font-weight:700;white-space:nowrap}
+.pill[data-k=live]{color:var(--ink)}
+.pill[data-k=live]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--main);margin-right:6px;vertical-align:1px}
+.status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:20px;border-radius:24px;background:var(--card);margin:16px 0 12px}
+.status .dial{width:clamp(88px,26vw,140px)}
+#rBig{font:700 clamp(64px,22vw,120px)/.9 Fredoka,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+#rSub{color:var(--mute);margin-top:10px;font-weight:600}
+.adds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.adds button{background:var(--main);color:#fff}
+.adds #rMinus{background:var(--track);color:var(--ink)}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px}
+#rStart,#rPause{background:var(--ink);color:var(--bg)}
+.note{background:var(--card);border-radius:16px;padding:12px 14px;margin:12px 0 0;font-size:15px}
+#remote h2{font-size:20px;margin:28px 0 8px;font-weight:600}
+.lbl,label{display:block;font-weight:700;margin-bottom:6px}
+input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:16px;background:var(--track);margin-bottom:16px}
+.seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg button{background:transparent;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:16px}
+.sw button{background:var(--track);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;font-size:15px;border:2px solid transparent}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.sw i{width:16px;height:16px;border-radius:50%;flex:none}
+.setup p{color:var(--mute);margin:12px 0 0}
+.qr{background:var(--card);border-radius:20px;padding:16px;margin-bottom:20px}
+.qr .seg{margin-bottom:12px;background:var(--bg)}
+.qr .seg button[aria-pressed=true]{background:var(--track)}
+.qrrow{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;align-items:center}
+#qrBox{background:#fff;border-radius:12px;padding:2px;aspect-ratio:1;display:grid;place-items:center;color:#686379;font-size:13px;text-align:center}
+#qrBox svg{display:block;width:100%;height:auto}
+.qr p{margin:0 0 10px}
+#rCopy{background:var(--ink);color:var(--bg)}
+.qr code{display:block;margin-top:8px;font-size:12px;overflow-wrap:anywhere;color:var(--mute)}
+.switch{font-weight:700}
+</style>
+<header>
+<h1>Time out remote</h1>
+<a class="switch" href="#kid">Kid screen</a>
+<span id="rSync" class="pill" data-k="wait">Connecting…</span>
+</header>
+<section class="status">
+<div><div id="rBig">0:00</div><div id="rSub">No time out</div></div>
+<div class="dial" id="rDial"><div class="pie"></div><div class="hub"></div><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#1d1a2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</section>
+<section>
+<div class="adds">
+<button data-add="1" disabled>+1 min</button>
+<button data-add="2" disabled>+2 min</button>
+<button data-add="5" disabled>+5 min</button>
+<button id="rMinus" disabled>−1 min</button>
+</div>
+<div class="row">
+<button id="rStart" disabled>Start</button>
+<button id="rPause" hidden>Pause</button>
+<button id="rClear" disabled>Clear</button>
+</div>
+<p id="rNote" class="note" hidden></p>
+</section>
+<section class="setup">
+<h2>Setup</h2>
+<div class="qr" id="qrWrap">
+<span class="lbl" id="qrLbl">Open on another device</span>
+<div class="seg" role="group" aria-labelledby="qrLbl">
+<button data-qr="kid" aria-pressed="true">Kid screen</button>
+<button data-qr="remote" aria-pressed="false">Another parent</button>
+</div>
+<div class="qrrow">
+<div id="qrBox">Loading…</div>
+<div>
+<p id="qrText">Scan with the tablet's camera. It opens straight to the kid screen.</p>
+<button id="rCopy">Copy link</button>
+</div>
+</div>
+<code id="rUrl"></code>
+</div>
+<span class="lbl" id="lookLbl">Kid screen shows</span>
+<div class="seg" role="group" aria-labelledby="lookLbl">
+<button data-look="blocks" aria-pressed="true">Minute circles</button>
+<button data-look="clock" aria-pressed="false">Big clock</button>
+</div>
+<span class="lbl" id="secLbl">Numbers in the circle</span>
+<div class="seg three" role="group" aria-labelledby="secLbl">
+<button data-secs="off" aria-pressed="false">Off</button>
+<button data-secs="last10" aria-pressed="false">Last 10</button>
+<button data-secs="all" aria-pressed="true">1 to 60</button>
+</div>
+<span class="lbl" id="colLbl">Color</span>
+<div class="sw" role="group" aria-labelledby="colLbl">
+<button data-color="blue" aria-pressed="true"><i style="background:#2f6fdb"></i>Blue</button>
+<button data-color="purple" aria-pressed="false"><i style="background:#7c4dff"></i>Purple</button>
+<button data-color="teal" aria-pressed="false"><i style="background:#0d9488"></i>Teal</button>
+<button data-color="red" aria-pressed="false"><i style="background:#e8432e"></i>Red</button>
+</div>
+<span class="lbl" id="sndLbl">Sound on this device</span>
+<div class="seg" role="group" aria-labelledby="sndLbl">
+<button data-snd="on" aria-pressed="true">On</button>
+<button data-snd="off" aria-pressed="false">Off</button>
+</div>
+<label for="rName">Child's name</label>
+<input id="rName" maxlength="30" autocomplete="off" placeholder="Shown on the kid screen">
+<p>Each device remembers whether it's the kid screen or a remote. Use Add to Home Screen in the browser's share menu so it opens with one tap.</p>
+<p>Minute circles: one circle per minute, in rows of five. The current circle counts 1 to 60 as it empties clockwise, and finished ones turn into checked outlines.</p>
+<p>Sound is on by default: a soft tone on the kid screen when time is added, and a chime on every open device when the time out ends. Browsers only allow sound after one tap on each device, so tap the kid screen once after it opens.</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const COLORS={blue:"#2f6fdb",purple:"#7c4dff",teal:"#0d9488",red:"#e8432e"};
+const blank=()=>({name:"",look:"blocks",color:"blue",secs:"all",bank:0,total:0,running:false,paused:false,endsAt:0});
+const CODE_RE=/^[a-z0-9]{20}$/;
+let S=blank(),ref=null,ready=false,chain=Promise.resolve(),view='remote',mode='app',localMode=false,animOK=false,prevPh='',seenLive=false,ac=null,wake=null,barT=null,blks=[],curN=-1,qrWhich='kid';
+const store=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let sound=store('timeout-sound')!=='off';
+
+// family code: lives in the link (?family=...) and in this browser
+let code=new URLSearchParams(location.search).get('family');
+if(!CODE_RE.test(code||''))code=store('timeout-family');
+if(!CODE_RE.test(code||''))code=null;
+function keepCode(){keep('timeout-family',code);const u=new URL(location.href);if(u.searchParams.get('family')!==code){u.searchParams.set('family',code);history.replaceState(null,'',u)}}
+function newCode(){const a='abcdefghijkmnopqrstuvwxyz23456789',b=new Uint8Array(20);crypto.getRandomValues(b);return Array.from(b,x=>a[x%a.length]).join('')}
+function linkFor(v){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('family',code);return u.href+'#'+v}
+if(code)keepCode();
+
+const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
+function norm(d){
+  if(!d||typeof d!=='object')return blank();
+  return {name:typeof d.name==='string'?d.name.slice(0,30):"",look:d.look==='clock'?'clock':'blocks',color:Object.hasOwn(COLORS,d.color)?d.color:'blue',secs:['off','last10','all'].includes(d.secs)?d.secs:'all',
+    bank:Math.max(0,num(d.bank)),total:Math.max(0,num(d.total)),running:d.running===true,paused:d.paused===true,endsAt:num(d.endsAt)};
+}
+const rem=s=>s.running?Math.max(0,(s.endsAt-Date.now())/1000):s.bank;
+function ph(s){
+  if(s.running){const past=Date.now()-s.endsAt;return past<0?'run':past<600000?'done':'empty'}
+  return s.bank>0?(s.paused?'paused':'wait'):'empty';
+}
+function clock(sec){sec=Math.ceil(sec);const m=Math.floor(sec/60),r=sec%60;return m+':'+String(r).padStart(2,'0')}
+function tm(at){const d=new Date(at),t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString([],{weekday:'short'})+' '+t}
+function reset(s){s.bank=0;s.total=0;s.running=false;s.paused=false;s.endsAt=0}
+
+function act(fn){
+  if(!ready)return;
+  const s=JSON.parse(JSON.stringify(S));
+  if(fn(s)===false)return;
+  const old=S;S=s;render(true);changed(old,S);
+  if(localMode)keep('timeout-state',JSON.stringify(s));
+  if(!ref)return;
+  chain=chain.then(()=>ref.set(s)).catch(e=>setSync('err',e&&e.code));
+}
+function add(min){act(s=>{
+  if(s.running&&s.endsAt<=Date.now())reset(s);
+  if(min<0&&ph(s)==='empty')return false;
+  const d=min*60;
+  if(s.running){const r=rem(s)+d;if(r<=0)reset(s);else{s.endsAt=Date.now()+r*1000;s.total=Math.max(r,s.total+d)}}
+  else{s.bank=Math.max(0,s.bank+d);if(s.bank<=0)reset(s);else s.total=Math.max(s.bank,s.total+d)}
+})}
+function start(){act(s=>{const p=ph(s);if(p!=='wait'&&p!=='paused')return false;s.running=true;s.paused=false;s.endsAt=Date.now()+s.bank*1000;s.total=Math.max(s.total,s.bank);s.bank=0})}
+function pause(){act(s=>{if(ph(s)!=='run')return false;s.bank=Math.ceil(rem(s));s.running=false;s.paused=true;s.endsAt=0})}
+function clear(){act(s=>{if(ph(s)==='empty'&&!s.running)return false;reset(s)})}
+
+const live=()=>sound&&ac&&ac.state==='running';
+function tone(f,t0,d,v=.3){if(!live())return;try{const t=ac.currentTime+t0,g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d);g.connect(ac.destination);for(const [m,a] of [[1,1],[2,.25],[3,.08]]){const o=ac.createOscillator(),h=ac.createGain();o.type='sine';o.frequency.value=f*m;h.gain.value=a;o.connect(h).connect(g);o.start(t);o.stop(t+d+.05)}}catch(e){}}
+function unlock(){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().then(sndUI,sndUI)}catch(e){}sndUI()}
+function sndUI(){
+  $('kSound').textContent=sound?'Sound on':'Sound off';$('kSound').setAttribute('aria-pressed',String(sound));
+  for(const b of document.querySelectorAll('[data-snd]'))b.setAttribute('aria-pressed',String((b.dataset.snd==='on')===sound));
+  $('kTap').hidden=!(sound&&!live());
+}
+function setSound(on){sound=on;keep('timeout-sound',on?'on':'off');if(on){unlock();setTimeout(()=>tone(660,0,.3),60)}sndUI()}
+const shown=s=>{const p=ph(s);return p==='run'?rem(s):(p==='wait'||p==='paused')?s.bank:0};
+function changed(a,b){const p=ph(b);if(p==='empty'||p==='done')return;const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d)}
+function bump(dlt){
+  const m=Math.round(dlt/60);if(!m)return;
+  for(const d of [$('kDial'),$('rDial')]){d.classList.remove('pop');void d.offsetWidth;d.classList.add('pop')}
+  if(view==='kid'){const b=document.createElement('div');b.className='bub'+(m<0?' neg':'');b.textContent=(m>0?'+':'−')+Math.abs(m)+' min';$('kStage').appendChild(b);setTimeout(()=>b.remove(),1900)}
+  if(view==='kid'){if(m>0){tone(262,0,.3);tone(196,.2,.5)}else tone(330,0,.4)}
+}
+function chime(){for(const r of [0,2.2]){tone(523,r,1.2,.32);tone(659,r+.25,1.2,.32);tone(784,r+.5,1.2,.32);tone(1047,r+.75,1.8,.28)}}
+async function keepAwake(){try{if(view==='kid'&&navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
+function showBar(){$('kBar').hidden=false;clearTimeout(barT);barT=setTimeout(()=>{$('kBar').hidden=true},5000)}
+
+function sizeBlocks(n){
+  if(n<1)return;
+  const land=innerWidth>innerHeight,W=Math.min(innerWidth-48,1200),H=innerHeight*(land?.6:.58);
+  const cols=Math.min(5,n),rows=Math.ceil(n/5),tens=Math.floor((rows-1)/2);
+  const s=Math.floor(Math.min(W/(cols*1.2),H/(rows*1.2+tens*.3),220));
+  $('kBlocks').style.setProperty('--s',Math.max(18,s)+'px');
+}
+function buildBlocks(n,anim){
+  const old=curN<0?0:curN,rows=[];
+  for(let r=0;r*5<n;r++){let h='';for(let i=r*5;i<Math.min(n,r*5+5);i++)h+='<div class="blk'+(anim&&i>=old?' new':'')+'"><b></b></div>';rows.push('<div class="br">'+h+'</div>')}
+  $('kBlocks').innerHTML=rows.join('');
+  blks=[...$('kBlocks').querySelectorAll('.blk')];curN=n;sizeBlocks(n);
+}
+
+function setSync(k,why){
+  const t={wait:'Connecting…',live:'Live sync',slow:"Can't reach sync yet",local:'This device only',err:'Sync stopped'}[k];
+  $('rSync').textContent=t;$('rSync').dataset.k=k;
+  $('kSync').textContent=t;$('kSync').hidden=k==='live'||k==='wait';
+  const n={slow:"Can't reach sync yet. Buttons turn on once this page connects.",local:'Not syncing: this copy has no Firebase settings yet, so it works on this device only. See README.md.',err:'Sync stopped'+(why?' ('+why+')':'')+'. Reload the page to try again.'+(why==='permission-denied'?' Permission denied usually means the Firestore rules from README.md step 2 are missing.':'')}[k];
+  $('rNote').hidden=!n;$('rNote').textContent=n||'';
+}
+
+function render(full){
+  const s=S,p=ph(s),r=shown(s),anim=animOK;
+  const frac=s.total>0&&r>0?Math.min(1,r/s.total):0,n=Math.ceil(s.total/60);
+  for(const d of [$('kDial'),$('rDial')]){d.style.setProperty('--p',frac);d.style.setProperty('--n',Math.max(1,n));d.classList.toggle('ticks',n>=2&&n<=30&&r>0);d.classList.toggle('done',p==='done')}
+  document.documentElement.style.setProperty('--main',COLORS[s.color]||COLORS.blue);
+  const blocks=s.look!=='clock';
+  $('kid').classList.toggle('blocks',blocks);
+  const nb=p==='empty'?0:n;
+  if(nb!==curN)buildBlocks(nb,anim);
+  const el=Math.max(0,s.total-r);
+  blks.forEach((b,i)=>{const f=p==='done'?0:Math.min(1,Math.max(0,1-(el-i*60)/60));b.style.setProperty('--f',f.toFixed(4));b.classList.toggle('used',f<=0)});
+  const cur=Math.min(blks.length-1,Math.floor(el/60)),inMin=el-cur*60;let txt='';
+  if(s.secs!=='off'&&(p==='run'||p==='paused')&&cur>=0){if(s.secs==='all')txt=String(Math.min(60,Math.floor(inMin)+1));else{const lf=Math.ceil(60-inMin-1e-6);if(lf>0&&lf<=10)txt=String(lf)}}
+  blks.forEach((b,i)=>{const v=i===cur?txt:'';b.classList.toggle('cnt',!!v);const t=b.firstChild;if(t.textContent!==v)t.textContent=v});
+  const nm=s.name.trim();
+  $('kTitle').textContent=nm?nm+"'s time out":'';$('kTitle').hidden=!nm;
+  const left=Math.ceil(r/60);
+  if(blocks){
+    $('kNum').textContent=p==='done'?'All done!':p==='empty'?'':String(left);
+    $('kStatus').textContent=p==='done'?'':p==='empty'?'No time out':(left===1?'minute':'minutes')+(p==='run'?' left':p==='paused'?' left, paused':' to do');
+  }else{
+    $('kNum').textContent=p==='done'?'All done!':clock(r);
+    $('kStatus').textContent={run:'Time out',wait:'Waiting',paused:'Paused',done:'Great job',empty:'No time out'}[p];
+  }
+  $('kNum').hidden=!$('kNum').textContent;$('kStatus').hidden=!$('kStatus').textContent;
+  $('kNum').classList.toggle('word',p==='done');
+  $('rBig').textContent=p==='done'?'Done':clock(r);
+  $('rSub').textContent=p==='run'?'Counting down on the kid screen':p==='wait'?'Waiting. Tap Start when you are home.':p==='paused'?'Paused. Tap Start to finish it.':p==='done'?'Finished at '+tm(s.endsAt):'No time out';
+  for(const b of document.querySelectorAll('[data-add]'))b.disabled=!ready;
+  $('rMinus').disabled=!ready||p==='empty'||p==='done';
+  $('rStart').hidden=p==='run';$('rPause').hidden=p!=='run';
+  $('rStart').disabled=!ready||!(p==='wait'||p==='paused');$('rPause').disabled=!ready;
+  $('rClear').disabled=!ready||(p==='empty'&&!s.running);
+  if(full){
+    for(const [attr,key] of [['secs','secs'],['color','color'],['look','look']])for(const b of document.querySelectorAll('[data-'+attr+']')){b.setAttribute('aria-pressed',String(b.dataset[attr]===s[key]));b.disabled=!ready}
+    if(document.activeElement!==$('rName'))$('rName').value=s.name;
+  }
+  if(p==='done'&&prevPh==='run')chime();
+  prevPh=p;
+}
+
+async function drawQR(){
+  if(!code||localMode)return;
+  const url=linkFor(qrWhich);
+  $('rUrl').textContent=url;
+  $('qrText').textContent=qrWhich==='kid'?"Scan with the tablet's camera. It opens straight to the kid screen.":"Scan with the other parent's phone camera. It opens this remote, connected to the same timer.";
+  for(const b of document.querySelectorAll('[data-qr]'))b.setAttribute('aria-pressed',String(b.dataset.qr===qrWhich));
+  try{const m=await import('./vendor/qrcode.mjs');const q=m.default(0,'M');q.addData(url);q.make();$('qrBox').innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true})}
+  catch(e){$('qrBox').textContent='QR code unavailable. Use Copy link.'}
+}
+
+function route(){
+  $('start').hidden=mode!=='start';
+  if(mode==='start'){$('kid').hidden=$('remote').hidden=true;return}
+  let v=location.hash.slice(1);
+  if(v!=='kid'&&v!=='remote')v=store('timeout-view');
+  if(v!=='kid')v='remote';
+  view=v;$('kid').hidden=v!=='kid';$('remote').hidden=v!=='remote';
+  keep('timeout-view',v);
+  if(v==='kid')showBar();
+  render(true);sizeBlocks(curN);
+}
+
+for(const b of document.querySelectorAll('[data-add]'))b.addEventListener('click',()=>add(+b.dataset.add));
+for(const b of document.querySelectorAll('[data-secs]'))b.addEventListener('click',()=>{const v=b.dataset.secs;act(s=>{if(s.secs===v)return false;s.secs=v})});
+for(const b of document.querySelectorAll('[data-color]'))b.addEventListener('click',()=>{const v=b.dataset.color;act(s=>{if(s.color===v)return false;s.color=v})});
+for(const b of document.querySelectorAll('[data-look]'))b.addEventListener('click',()=>{const v=b.dataset.look;act(s=>{if(s.look===v)return false;s.look=v})});
+for(const b of document.querySelectorAll('[data-qr]'))b.addEventListener('click',()=>{qrWhich=b.dataset.qr;drawQR()});
+$('rMinus').addEventListener('click',()=>add(-1));
+$('rStart').addEventListener('click',start);
+$('rPause').addEventListener('click',pause);
+$('rClear').addEventListener('click',clear);
+$('rName').addEventListener('change',()=>{const v=$('rName').value.trim().slice(0,30);act(s=>{if(v===s.name)return false;s.name=v})});
+$('rCopy').addEventListener('click',()=>{const b=$('rCopy'),url=$('rUrl').textContent;try{navigator.clipboard.writeText(url).then(()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy link'},1800)},()=>{b.textContent='Copy the link below'})}catch(e){b.textContent='Copy the link below'}});
+$('kid').addEventListener('click',()=>{showBar();keepAwake()});
+$('kSound').addEventListener('click',e=>{e.stopPropagation();setSound(!sound);showBar()});
+for(const b of document.querySelectorAll('[data-snd]'))b.addEventListener('click',e=>{e.stopPropagation();setSound(b.dataset.snd==='on')});
+document.addEventListener('click',unlock,true);
+document.addEventListener('touchend',unlock,true);
+if(!document.fullscreenEnabled)$('kFull').hidden=true;
+$('kFull').addEventListener('click',()=>{try{const q=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(q&&q.catch)q.catch(()=>{$('kFull').hidden=true})}catch(e){$('kFull').hidden=true}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view==='kid')keepAwake()});
+addEventListener('resize',()=>sizeBlocks(curN));
+addEventListener('hashchange',route);
+
+function startLocal(){
+  localMode=true;ready=true;animOK=true;$('qrWrap').hidden=true;
+  try{S=norm(JSON.parse(store('timeout-state')||'null'))}catch(e){S=blank()}
+  setSync('local');render(true);
+}
+async function startSync(cfg){
+  setSync('wait');drawQR();
+  const slow=setTimeout(()=>{if(!ready)setSync('slow')},10000);
+  try{
+    const {initializeApp}=await import('./vendor/firebase-app.js');
+    const {getFirestore,doc,onSnapshot,setDoc}=await import('./vendor/firebase-firestore.js');
+    const r=doc(getFirestore(initializeApp(cfg)),'rooms',code);
+    ref={set:d=>setDoc(r,d)};
+    onSnapshot(r,{includeMetadataChanges:true},snap=>{
+      const fresh=!snap.metadata.fromCache;
+      if(fresh&&!ready){clearTimeout(slow);ready=true;setSync('live')}
+      if(snap.metadata.hasPendingWrites)return;
+      const old=S,quiet=!seenLive;if(fresh)seenLive=true;
+      if(quiet)animOK=false;
+      S=norm(snap.exists()?snap.data():null);render(true);
+      if(!quiet)changed(old,S);
+      if(seenLive)animOK=true;
+    },e=>{clearTimeout(slow);ref=null;ready=true;setSync('err',e&&e.code);render(true)});
+  }catch(e){clearTimeout(slow);ref=null;ready=true;animOK=true;setSync('err',e&&e.code||'load');render(true)}
+}
+
+const cfg=window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.projectId?window.FIREBASE_CONFIG:null;
+$('sCreate').addEventListener('click',()=>{code=newCode();keepCode();mode='app';history.replaceState(null,'',linkFor('remote'));route();startSync(cfg)});
+$('sLocal').addEventListener('click',()=>{keep('timeout-localonly','1');mode='app';route();startLocal()});
+if(cfg&&code){mode='app'}
+else if(cfg){mode='start';$('sNew').hidden=false}
+else if(store('timeout-localonly')==='1'){mode='app'}
+else{mode='start';$('sNoCfg').hidden=false}
+route();sndUI();
+if(mode==='app'){if(cfg)startSync(cfg);else startLocal()}
+setInterval(()=>{if(mode==='app')render(false)},250);
+}
+</script>
+</body>
+</html>

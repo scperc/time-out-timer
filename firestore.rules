@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// Security rules for the time out timer.
+// Paste this whole file into Firebase console > Firestore Database > Rules, then Publish.
+//
+// Each family timer is one document at rooms/{code}, where {code} is the
+// 20-character secret family code in your links. Without the code nobody can
+// read or change your timer, and nobody can list or delete timers.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rooms/{room} {
+      allow get: if room.matches('^[a-z0-9]{20}$');
+
+      allow create, update: if room.matches('^[a-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(
+             ['name', 'look', 'color', 'secs', 'bank', 'total', 'running', 'paused', 'endsAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.look is string
+        && request.resource.data.color is string
+        && request.resource.data.secs is string
+        && request.resource.data.bank is number
+        && request.resource.data.total is number
+        && request.resource.data.endsAt is number
+        && request.resource.data.running is bool
+        && request.resource.data.paused is bool;
+
+      allow list, delete: if false;
+    }
+  }
+}

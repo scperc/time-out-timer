@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+*.html diff=html
+*.css diff=css
+*.md diff=markdown
+*.png binary
+*.woff2 binary
+
+# Third-party copies: keep them out of diffs and GitHub's language stats.
+vendor/** linguist-vendored
+vendor/*.js -diff
+vendor/*.mjs -diff
