@@ -225,7 +225,7 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
 <input id="rName" maxlength="30" autocomplete="off" placeholder="Shown on the kid screen">
 <p>Each device remembers whether it's the kid screen or a remote. Use Add to Home Screen in the browser's share menu so it opens with one tap.</p>
 <p>Minute circles: one circle per minute, in rows of five. The current circle counts 1 to 60 as it empties clockwise, and finished ones turn into checked outlines.</p>
-<p>Sound is on by default: a soft tone on the kid screen when time is added, and a chime on every open device when the time out ends. Browsers only allow sound after one tap on each device, so tap the kid screen once after it opens.</p>
+<p>Sound is on by default. Adding time plays one ba-dump per minute on the kid screen and on the phone you tap, so he learns that sound means more time out. Every open device chimes when the time out ends. Browsers only allow sound after one tap on each device, so tap the kid screen once after it opens.</p>
 </section>
 </main>
 
@@ -268,7 +268,7 @@ function act(fn){
   if(!ready)return;
   const s=JSON.parse(JSON.stringify(S));
   if(fn(s)===false)return;
-  const old=S;S=s;changed(old,S);render(true);
+  const old=S;S=s;changed(old,S,true);render(true);
   if(localMode)keep('timeout-state',JSON.stringify(s));
   if(!ref)return;
   chain=chain.then(()=>ref.set(s)).catch(e=>setSync('err',e&&e.code));
@@ -285,7 +285,7 @@ function pause(){act(s=>{if(ph(s)!=='run')return false;s.bank=Math.ceil(rem(s));
 function clear(){act(s=>{if(ph(s)==='empty'&&!s.running)return false;reset(s)})}
 
 const live=()=>sound&&ac&&ac.state==='running';
-function tone(f,t0,d,v=.3){if(!live())return;try{const t=ac.currentTime+t0,g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d);g.connect(ac.destination);for(const [m,a] of [[1,1],[2,.25],[3,.08]]){const o=ac.createOscillator(),h=ac.createGain();o.type='sine';o.frequency.value=f*m;h.gain.value=a;o.connect(h).connect(g);o.start(t);o.stop(t+d+.05)}}catch(e){}}
+function tone(f,t0,d,v=.3){if(!sound||!ac)return;try{const t=ac.currentTime+t0,g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d);g.connect(ac.destination);for(const [m,a] of [[1,1],[2,.25],[3,.08]]){const o=ac.createOscillator(),h=ac.createGain();o.type='sine';o.frequency.value=f*m;h.gain.value=a;o.connect(h).connect(g);o.start(t);o.stop(t+d+.05)}}catch(e){}}
 function unlock(){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().then(sndUI,sndUI)}catch(e){}sndUI()}
 function sndUI(){
   $('kSound').textContent=sound?'Sound on':'Sound off';$('kSound').setAttribute('aria-pressed',String(sound));
@@ -294,19 +294,21 @@ function sndUI(){
 }
 function setSound(on){sound=on;keep('timeout-sound-v2',on?'on':'off');if(on){unlock();setTimeout(()=>tone(660,0,.3),60)}sndUI()}
 const shown=s=>{const p=ph(s);return p==='run'?rem(s):(p==='wait'||p==='paused')?s.bank:0};
-function changed(a,b){const p=ph(b);if(p==='empty'||p==='done'){stopSeq();return}const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d)}
+function changed(a,b,mine){const p=ph(b);if(p==='empty'||p==='done'){stopSeq();return}const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d,mine)}
 // Added minutes arrive one at a time, GAP ms apart: a circle, a "ba-dump" and a counting bubble each.
 const GAP=1000;let seq=[],hold=0;
 function pop(d){d.classList.remove('pop');void d.offsetWidth;d.classList.add('pop')}
 function bubble(t,neg){for(const o of document.querySelectorAll('.bub'))o.remove();const b=document.createElement('div');b.className='bub'+(neg?' neg':'');b.textContent=t;$('kStage').appendChild(b);setTimeout(()=>b.remove(),1900)}
 function stopSeq(){seq.forEach(clearTimeout);seq=[];hold=0}
-function bump(dlt){
+// The kid screen always plays it; a remote plays it only for its own taps, so two open phones don't double up.
+function bump(dlt,mine){
   const m=Math.round(dlt/60);if(!m)return;
   pop($('rDial'));stopSeq();
-  if(view!=='kid')return;
-  if(m<0){pop($('kDial'));bubble('−'+(-m)+' min',true);tone(330,0,.4);return}
-  hold=m-1;
-  for(let k=0;k<m;k++)seq.push(setTimeout(()=>{hold=m-1-k;pop($('kDial'));bubble('+'+(k+1)+' min');tone(262,0,.3);tone(196,.2,.5);render(false)},k*GAP));
+  const kid=view==='kid';
+  if(!kid&&!mine)return;
+  if(m<0){if(kid){pop($('kDial'));bubble('−'+(-m)+' min',true)}tone(330,0,.4);return}
+  hold=kid?m-1:0;
+  for(let k=0;k<m;k++)seq.push(setTimeout(()=>{if(kid){hold=m-1-k;pop($('kDial'));bubble('+'+(k+1)+' min')}else if(k)pop($('rDial'));tone(262,0,.3);tone(196,.2,.5);if(kid)render(false)},k*GAP));
 }
 function chime(){for(const r of [0,2.2]){tone(523,r,1.2,.32);tone(659,r+.25,1.2,.32);tone(784,r+.5,1.2,.32);tone(1047,r+.75,1.8,.28)}}
 async function keepAwake(){try{if(view==='kid'&&navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
