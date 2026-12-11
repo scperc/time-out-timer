@@ -268,7 +268,7 @@ function act(fn){
   if(!ready)return;
   const s=JSON.parse(JSON.stringify(S));
   if(fn(s)===false)return;
-  const old=S;S=s;render(true);changed(old,S);
+  const old=S;S=s;changed(old,S);render(true);
   if(localMode)keep('timeout-state',JSON.stringify(s));
   if(!ref)return;
   chain=chain.then(()=>ref.set(s)).catch(e=>setSync('err',e&&e.code));
@@ -294,12 +294,19 @@ function sndUI(){
 }
 function setSound(on){sound=on;keep('timeout-sound',on?'on':'off');if(on){unlock();setTimeout(()=>tone(660,0,.3),60)}sndUI()}
 const shown=s=>{const p=ph(s);return p==='run'?rem(s):(p==='wait'||p==='paused')?s.bank:0};
-function changed(a,b){const p=ph(b);if(p==='empty'||p==='done')return;const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d)}
+function changed(a,b){const p=ph(b);if(p==='empty'||p==='done'){stopSeq();return}const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d)}
+// Added minutes arrive one at a time, GAP ms apart: a circle, a "ba-dump" and a counting bubble each.
+const GAP=1000;let seq=[],hold=0;
+function pop(d){d.classList.remove('pop');void d.offsetWidth;d.classList.add('pop')}
+function bubble(t,neg){for(const o of document.querySelectorAll('.bub'))o.remove();const b=document.createElement('div');b.className='bub'+(neg?' neg':'');b.textContent=t;$('kStage').appendChild(b);setTimeout(()=>b.remove(),1900)}
+function stopSeq(){seq.forEach(clearTimeout);seq=[];hold=0}
 function bump(dlt){
   const m=Math.round(dlt/60);if(!m)return;
-  for(const d of [$('kDial'),$('rDial')]){d.classList.remove('pop');void d.offsetWidth;d.classList.add('pop')}
-  if(view==='kid'){const b=document.createElement('div');b.className='bub'+(m<0?' neg':'');b.textContent=(m>0?'+':'−')+Math.abs(m)+' min';$('kStage').appendChild(b);setTimeout(()=>b.remove(),1900)}
-  if(view==='kid'){if(m>0){tone(262,0,.3);tone(196,.2,.5)}else tone(330,0,.4)}
+  pop($('rDial'));stopSeq();
+  if(view!=='kid')return;
+  if(m<0){pop($('kDial'));bubble('−'+(-m)+' min',true);tone(330,0,.4);return}
+  hold=m-1;
+  for(let k=0;k<m;k++)seq.push(setTimeout(()=>{hold=m-1-k;pop($('kDial'));bubble('+'+(k+1)+' min');tone(262,0,.3);tone(196,.2,.5);render(false)},k*GAP));
 }
 function chime(){for(const r of [0,2.2]){tone(523,r,1.2,.32);tone(659,r+.25,1.2,.32);tone(784,r+.5,1.2,.32);tone(1047,r+.75,1.8,.28)}}
 async function keepAwake(){try{if(view==='kid'&&navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
@@ -312,9 +319,9 @@ function sizeBlocks(n){
   const s=Math.floor(Math.min(W/(cols*1.2),H/(rows*1.2+tens*.3),220));
   $('kBlocks').style.setProperty('--s',Math.max(18,s)+'px');
 }
-function buildBlocks(n,anim){
-  const old=curN<0?0:curN,rows=[];
-  for(let r=0;r*5<n;r++){let h='';for(let i=r*5;i<Math.min(n,r*5+5);i++)h+='<div class="blk'+(anim&&i>=old?' new':'')+'"><b></b></div>';rows.push('<div class="br">'+h+'</div>')}
+function buildBlocks(n,anim,from){
+  const old=from??(curN<0?0:curN),rows=[];
+  for(let r=0;r*5<n;r++){let h='';for(let i=r*5;i<Math.min(n,r*5+5);i++)h+='<div class="blk'+(anim&&i>=old?' new" style="animation-delay:'+(i-old)*GAP/1000+'s':'')+'"><b></b></div>';rows.push('<div class="br">'+h+'</div>')}
   $('kBlocks').innerHTML=rows.join('');
   blks=[...$('kBlocks').querySelectorAll('.blk')];curN=n;sizeBlocks(n);
 }
@@ -335,7 +342,7 @@ function render(full){
   const blocks=s.look!=='clock';
   $('kid').classList.toggle('blocks',blocks);
   const nb=p==='empty'?0:n;
-  if(nb!==curN)buildBlocks(nb,anim);
+  if(nb!==curN)buildBlocks(nb,anim,(prevPh==='done'||prevPh==='empty')?0:undefined);
   const el=Math.max(0,s.total-r);
   blks.forEach((b,i)=>{const f=p==='done'?0:Math.min(1,Math.max(0,1-(el-i*60)/60));b.style.setProperty('--f',f.toFixed(4));b.classList.toggle('used',f<=0)});
   const cur=Math.min(blks.length-1,Math.floor(el/60)),inMin=el-cur*60;let txt='';
@@ -343,7 +350,7 @@ function render(full){
   blks.forEach((b,i)=>{const v=i===cur?txt:'';b.classList.toggle('cnt',!!v);const t=b.firstChild;if(t.textContent!==v)t.textContent=v});
   const nm=s.name.trim();
   $('kTitle').textContent=nm?nm+"'s time out":'';$('kTitle').hidden=!nm;
-  const left=Math.ceil(r/60);
+  const left=Math.max(0,Math.ceil(r/60)-hold);
   if(blocks){
     $('kNum').textContent=p==='done'?'All done!':p==='empty'?'':String(left);
     $('kStatus').textContent=p==='done'?'':p==='empty'?'No time out':(left===1?'minute':'minutes')+(p==='run'?' left':p==='paused'?' left, paused':' to do');
@@ -431,8 +438,9 @@ async function startSync(cfg){
       if(snap.metadata.hasPendingWrites)return;
       const old=S,quiet=!seenLive;if(fresh)seenLive=true;
       if(quiet)animOK=false;
-      S=norm(snap.exists()?snap.data():null);render(true);
+      S=norm(snap.exists()?snap.data():null);
       if(!quiet)changed(old,S);
+      render(true);
       if(seenLive)animOK=true;
     },e=>{clearTimeout(slow);ref=null;ready=true;setSync('err',e&&e.code);render(true)});
   }catch(e){clearTimeout(slow);ref=null;ready=true;animOK=true;setSync('err',e&&e.code||'load');render(true)}
