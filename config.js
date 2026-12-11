@@ -16,4 +16,12 @@
 //   appId: "1:1234567890:web:abc123"
 // };
 
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyA1ViopiTuAulxjvg9jxXSx7lwQULb3-oA",
+  authDomain: "time-out-timer.firebaseapp.com",
+  projectId: "time-out-timer",
+  storageBucket: "time-out-timer.firebasestorage.app",
+  messagingSenderId: "265819754408",
+  appId: "1:265819754408:web:e75b20df7fd35bc236179d",
+  measurementId: "G-DPBRRE4YK1"
+};
