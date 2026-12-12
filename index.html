@@ -35,7 +35,14 @@ a{color:inherit}
 .dial.done .pie{background:var(--sun)}.dial.done .check{display:block}.dial.done .hub{display:none}
 .dial.pop{animation:pop .55s ease-out}
 @keyframes pop{35%{transform:scale(1.07)}}
-@supports not (background:conic-gradient(red,red)){.dial .pie,.blk{background:var(--main)}.blk.used{background:transparent}}
+/* No conic gradients (iOS 10-12.1): the page adds html.noconic and draws each pie as an SVG path instead. */
+.arc{display:none}
+html.noconic .arc{display:block;position:absolute;top:0;left:0;width:100%;height:100%}
+html.noconic .arc path{fill:var(--main)}
+html.noconic .blk{background:var(--track)}
+html.noconic .blk.used{background:transparent}
+html.noconic .blk.used .arc,html.noconic .dial.done .arc{display:none}
+html.noconic #start .demo i:first-child{background:var(--main)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script src="config.js"></script>
@@ -110,7 +117,7 @@ a{color:inherit}
 </style>
 <div id="kTitle" hidden></div>
 <div id="kStage">
-<div class="dial" id="kDial"><div class="pie"></div><div class="hub"></div><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#1d1a2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="dial" id="kDial"><div class="pie"></div><svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><path/></svg><div class="hub"></div><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#1d1a2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <div id="kBlocks" class="blocks-box" aria-hidden="true"></div>
 <div class="tbox"><div class="num" id="kNum">0:00</div><div id="kStatus">No time out</div></div>
 </div>
@@ -171,7 +178,7 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
 </header>
 <section class="status">
 <div><div id="rBig">0:00</div><div id="rSub">No time out</div></div>
-<div class="dial" id="rDial"><div class="pie"></div><div class="hub"></div><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#1d1a2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="dial" id="rDial"><div class="pie"></div><svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><path/></svg><div class="hub"></div><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#1d1a2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 </section>
 <section>
 <div class="adds">
@@ -239,6 +246,17 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
+// Old Safari (iOS 10-12.1) can't draw conic gradients, so there each pie is an SVG path that empties clockwise from 12.
+const CONIC=!!(window.CSS&&CSS.supports&&CSS.supports('background','conic-gradient(red,red)'));
+if(!CONIC)document.documentElement.classList.add('noconic');
+const ARC='<svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><path/></svg>';
+function arcPath(f){
+  if(f<=0.0005)return'';
+  if(f>=0.9995)return'M50,0A50,50 0 1 1 50,100A50,50 0 1 1 50,0Z';
+  const a=(1-f)*2*Math.PI;
+  return'M50,50L'+(50+50*Math.sin(a)).toFixed(2)+','+(50-50*Math.cos(a)).toFixed(2)+'A50,50 0 '+(f>.5?1:0)+' 1 50,0Z';
+}
+function drawArc(el,f){const path=el.querySelector('.arc path'),d=arcPath(f);if(path&&path.getAttribute('d')!==d)path.setAttribute('d',d)}
 const COLORS={blue:"#2f6fdb",purple:"#7c4dff",teal:"#0d9488",red:"#e8432e"};
 const blank=()=>({name:"",look:"blocks",color:"blue",secs:"all",bank:0,total:0,running:false,paused:false,endsAt:0});
 const CODE_RE=/^[a-z0-9]{20}$/;
@@ -323,14 +341,14 @@ function showBar(){$('kBar').hidden=false;clearTimeout(barT);barT=setTimeout(()=
 
 function sizeBlocks(n){
   if(n<1)return;
-  const land=innerWidth>innerHeight,W=Math.min(innerWidth-48,1200),H=innerHeight*(land?.6:.58);
+  const land=innerWidth>innerHeight,W=Math.min(innerWidth-48,1200),H=innerHeight*(land?.5:.58);
   const cols=Math.min(5,n),rows=Math.ceil(n/5),tens=Math.floor((rows-1)/2);
   const s=Math.floor(Math.min(W/(cols*1.2),H/(rows*1.2+tens*.3),220));
   $('kBlocks').style.setProperty('--s',Math.max(18,s)+'px');
 }
 function buildBlocks(n,anim,from){
   const old=from!==undefined?from:(curN<0?0:curN),rows=[];
-  for(let r=0;r*5<n;r++){let h='';for(let i=r*5;i<Math.min(n,r*5+5);i++)h+='<div class="blk'+(anim&&i>=old?' new" style="animation-delay:'+(i-old)*GAP/1000+'s':'')+'"><b></b></div>';rows.push('<div class="br">'+h+'</div>')}
+  for(let r=0;r*5<n;r++){let h='';for(let i=r*5;i<Math.min(n,r*5+5);i++)h+='<div class="blk'+(anim&&i>=old?' new" style="animation-delay:'+(i-old)*GAP/1000+'s':'')+'">'+(CONIC?'':ARC)+'<b></b></div>';rows.push('<div class="br">'+h+'</div>')}
   $('kBlocks').innerHTML=rows.join('');
   blks=[...$('kBlocks').querySelectorAll('.blk')];curN=n;sizeBlocks(n);
 }
@@ -346,17 +364,17 @@ function setSync(k,why){
 function render(full){
   const s=S,p=ph(s),r=shown(s),anim=animOK;
   const frac=s.total>0&&r>0?Math.min(1,r/s.total):0,n=Math.ceil(s.total/60);
-  for(const d of [$('kDial'),$('rDial')]){d.style.setProperty('--p',frac);d.style.setProperty('--n',Math.max(1,n));d.classList.toggle('ticks',n>=2&&n<=30&&r>0);d.classList.toggle('done',p==='done')}
+  for(const d of [$('kDial'),$('rDial')]){if(!CONIC)drawArc(d,p==='done'?0:frac);d.style.setProperty('--p',frac);d.style.setProperty('--n',Math.max(1,n));d.classList.toggle('ticks',n>=2&&n<=30&&r>0);d.classList.toggle('done',p==='done')}
   document.documentElement.style.setProperty('--main',COLORS[s.color]||COLORS.blue);
   const blocks=s.look!=='clock';
   $('kid').classList.toggle('blocks',blocks);
   const nb=p==='empty'?0:n;
   if(nb!==curN)buildBlocks(nb,anim,(prevPh==='done'||prevPh==='empty')?0:undefined);
   const el=Math.max(0,s.total-r);
-  blks.forEach((b,i)=>{const f=p==='done'?0:Math.min(1,Math.max(0,1-(el-i*60)/60));b.style.setProperty('--f',f.toFixed(4));b.classList.toggle('used',f<=0)});
+  blks.forEach((b,i)=>{const f=p==='done'?0:Math.min(1,Math.max(0,1-(el-i*60)/60));b.style.setProperty('--f',f.toFixed(4));b.classList.toggle('used',f<=0);if(!CONIC)drawArc(b,f)});
   const cur=Math.min(blks.length-1,Math.floor(el/60)),inMin=el-cur*60;let txt='';
   if(s.secs!=='off'&&(p==='run'||p==='paused')&&cur>=0){if(s.secs==='all')txt=String(Math.min(60,Math.floor(inMin)+1));else{const lf=Math.ceil(60-inMin-1e-6);if(lf>0&&lf<=10)txt=String(lf)}}
-  blks.forEach((b,i)=>{const v=i===cur?txt:'';b.classList.toggle('cnt',!!v);const t=b.firstChild;if(t.textContent!==v)t.textContent=v});
+  blks.forEach((b,i)=>{const v=i===cur?txt:'';b.classList.toggle('cnt',!!v);const t=b.lastChild;if(t.textContent!==v)t.textContent=v});
   const nm=s.name.trim();
   $('kTitle').textContent=nm?nm+"'s time out":'';$('kTitle').hidden=!nm;
   const left=Math.max(0,Math.ceil(r/60)-hold);

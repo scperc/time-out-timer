@@ -16,7 +16,7 @@ Run `python -m http.server 8000` in this folder and open http://localhost:8000. 
 ## Conventions
 
 - Runs on old iPhones back to iOS 10.3 (Safari 10.1), because an old iPhone is used as a kid screen. Keep the page script to ES2017 (check with `npx es-check es2017` on the extracted script): no `import()`, `??`, `?.`, object spread or `Object.hasOwn`. Load vendor scripts with `loadScript()`. Keep vendor files ES5 (`npx es-check es5`). Keep Firebase at 8.10.1; 9 and later don't load on iOS 10.
-- CSS on iOS 10: no `min()`, `max()`, `clamp()`, `aspect-ratio`, `inset`, flex `gap`, `place-items` or conic gradients. Put a plain fallback value before each modern one, and use grid with `grid-gap` instead of flex `gap`. Without conic gradients the circles are solid, and the counting number in the current circle still shows.
+- CSS on iOS 10: no `min()`, `max()`, `clamp()`, `aspect-ratio`, `inset`, flex `gap`, `place-items` or conic gradients. Put a plain fallback value before each modern one, and use grid with `grid-gap` instead of flex `gap`. Without conic gradients (iOS 10 to 12.1) the page adds `html.noconic` and draws each pie as an SVG path (`arcPath()`), so the circles still empty clockwise. A modern rule containing `var()` beats an earlier fallback even when the browser can't draw it, so put fallbacks after the rule or give them higher specificity.
 
 - The synced document is `rooms/{family code}` with exactly these fields: name, look, color, secs, bank, total, running, paused, endsAt. A new field means updating `blank()` and `norm()` in `index.html` and the `hasOnly` list in `firestore.rules` together, or writes fail with permission-denied.
 - Times are absolute (`endsAt` in epoch ms), so every device counts down on its own clock.
