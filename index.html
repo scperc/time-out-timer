@@ -12,11 +12,11 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <style>
-@font-face{font-family:Fredoka;font-weight:600;font-display:swap;src:url(vendor/fonts/fredoka-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:Fredoka;font-weight:700;font-display:swap;src:url(vendor/fonts/fredoka-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:Nunito;font-weight:400;font-display:swap;src:url(vendor/fonts/nunito-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:Nunito;font-weight:600;font-display:swap;src:url(vendor/fonts/nunito-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url(vendor/fonts/nunito-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Fredoka;font-weight:600;font-display:swap;src:url(vendor/fonts/fredoka-latin-600-normal.woff2) format("woff2"),url(vendor/fonts/fredoka-latin-600-normal.woff) format("woff")}
+@font-face{font-family:Fredoka;font-weight:700;font-display:swap;src:url(vendor/fonts/fredoka-latin-700-normal.woff2) format("woff2"),url(vendor/fonts/fredoka-latin-700-normal.woff) format("woff")}
+@font-face{font-family:Nunito;font-weight:400;font-display:swap;src:url(vendor/fonts/nunito-latin-400-normal.woff2) format("woff2"),url(vendor/fonts/nunito-latin-400-normal.woff) format("woff")}
+@font-face{font-family:Nunito;font-weight:600;font-display:swap;src:url(vendor/fonts/nunito-latin-600-normal.woff2) format("woff2"),url(vendor/fonts/nunito-latin-600-normal.woff) format("woff")}
+@font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url(vendor/fonts/nunito-latin-700-normal.woff2) format("woff2"),url(vendor/fonts/nunito-latin-700-normal.woff) format("woff")}
 :root{color-scheme:light dark;--bg:#ffffff;--ink:#1d1a2b;--mute:#686379;--main:#2f6fdb;--sun:#ffc93c;--track:#f1eef6;--line:#dcd7e6;--card:#f8f6fb}
 @media (prefers-color-scheme:dark){:root{--bg:#17141f;--ink:#f4f1fa;--mute:#aaa4bd;--track:#2a2535;--line:#3a3448;--card:#201c2a}}
 *{box-sizing:border-box;min-width:0}
@@ -48,7 +48,7 @@ html.noconic #start .demo i:first-child{background:var(--main)}
 <script src="config.js"></script>
 </head>
 <body>
-<div id="tooOld" hidden style="padding:28px 22px;font:18px/1.5 -apple-system,Helvetica,sans-serif;color:#1d1a2b;background:#fff;min-height:100vh">This phone's browser is too old to run the time out timer. It needs iOS 10.3 or newer, or a current version of Chrome or Firefox.</div>
+<div id="tooOld" hidden style="padding:28px 22px;font:18px/1.5 -apple-system,Helvetica,sans-serif;color:#1d1a2b;background:#fff;min-height:100vh">This phone's browser is too old to run the time out timer. It needs iOS 9.3 or newer, or a current version of Chrome or Firefox.</div>
 <script>window.onerror=function(msg,src,line,col){var m=document.getElementById('tooOld');if(!m||window.__booted)return;m.removeAttribute('hidden');var d=document.createElement('div');d.style.cssText='margin-top:18px;font-size:13px;color:#686379';d.textContent='Details: '+msg+' (line '+line+(col?', column '+col:'')+')';m.appendChild(d)};</script>
 
 <main id="start" hidden>
@@ -259,262 +259,826 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
 </section>
 </main>
 
+<style>
+/* iOS 9 has no CSS Grid. Same layout with flexbox and margins; browsers with grid skip this block. */
+@supports not (display:grid){
+.dial,#qrBox,.blk.cnt b{display:flex;align-items:center;justify-content:center}
+#start{display:block;padding-top:15vh}
+#start>*+*{margin-top:16px}
+#kid{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#kStage{display:flex;flex-direction:column;align-items:center}
+#kStage>*+*{margin-top:4vmin}
+.blocks-box{display:flex;flex-direction:column;align-items:flex-start}
+.br{display:flex}
+.br+.br{margin-top:calc(var(--s)*.2)}
+.blk{flex:none}
+.blk+.blk{margin-left:calc(var(--s)*.2)}
+#kBar{display:flex;justify-content:center}
+#kBar>*+*{margin-left:8px}
+.kfoot{display:flex;flex-direction:column;align-items:center}
+.kfoot>*+*{margin-top:6px}
+.rstage{display:flex;flex-direction:column;align-items:center}
+.rstage>*+*{margin-top:14px}
+.adds,.row,.seg,.sw,.qrrow{display:flex}
+.adds>*,.row>*,.seg>*,.sw>*{flex:1 1 0%;min-width:0}
+.adds>*+*,.row>*+*,.sw>*+*{margin-left:8px}
+.seg>*+*{margin-left:6px}
+.row>#rStart,.row>#rPause{flex:2 1 0%}
+.qrrow{align-items:center}
+#qrBox{width:132px;flex:none;margin-right:16px}
+@media (orientation:landscape){#kid:not(.blocks) #kStage{flex-direction:row}#kid:not(.blocks) #kStage>*+*{margin:0 0 0 5vw}}
+}
+</style>
 <script>
-(function(){
-'use strict';
-const $=id=>document.getElementById(id);
-const CK='<svg class="ck" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.5"/><path d="M31 52l13 13 26-28"/></svg>'; // finished-minute ring and check, drawn as SVG so it looks the same on every device
-// Old Safari (iOS 10-12.1) can't draw conic gradients, so there each pie is an SVG path that empties clockwise from 12.
-const CONIC=!!(window.CSS&&CSS.supports&&CSS.supports('background','conic-gradient(red,red)'));
-if(!CONIC)document.documentElement.classList.add('noconic');
-const ARC='<svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><path/></svg>';
-function arcPath(f){
-  if(f<=0.0005)return'';
-  if(f>=0.9995)return'M50,0A50,50 0 1 1 50,100A50,50 0 1 1 50,0Z';
-  const a=(1-f)*2*Math.PI;
-  return'M50,50L'+(50+50*Math.sin(a)).toFixed(2)+','+(50-50*Math.cos(a)).toFixed(2)+'A50,50 0 '+(f>.5?1:0)+' 1 50,0Z';
-}
-function drawArc(el,f){const path=el.querySelector('.arc path'),d=arcPath(f);if(path&&path.getAttribute('d')!==d)path.setAttribute('d',d)}
-const COLORS={blue:"#2f6fdb",purple:"#7c4dff",teal:"#0d9488",red:"#e8432e"};
-const blank=()=>({name:"",look:"blocks",color:"blue",secs:"all",bank:0,total:0,running:false,paused:false,endsAt:0});
-const CODE_RE=/^[a-z0-9]{20}$/;
-let S=blank(),ref=null,ready=false,chain=Promise.resolve(),view='remote',mode='app',localMode=false,animOK=false,prevPh='',seenLive=false,ac=null,wake=null,barT=null,qrWhich='kid';
-const store=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
-const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-let sound=store('timeout-sound-v2')!=='off';
+// Written in plain ES5 (var, function) so it runs on old iPads and iPhones back to iOS 9.3.
+// Keep it that way: check with `npx es-check es5` on this script after any change.
+(function () {
+  'use strict';
 
-// family code: lives in the link (?family=...) and in this browser
-let code=new URLSearchParams(location.search).get('family');
-if(!CODE_RE.test(code||''))code=store('timeout-family');
-if(!CODE_RE.test(code||''))code=null;
-function keepCode(){keep('timeout-family',code);const u=new URL(location.href);if(u.searchParams.get('family')!==code){u.searchParams.set('family',code);history.replaceState(null,'',u)}}
-function newCode(){const a='abcdefghijkmnopqrstuvwxyz23456789',b=new Uint8Array(20);crypto.getRandomValues(b);return Array.from(b,x=>a[x%a.length]).join('')}
-function linkFor(v){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('family',code);return u.href+'#'+v}
-if(code)keepCode();
-
-const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
-function norm(d){
-  if(!d||typeof d!=='object')return blank();
-  return {name:typeof d.name==='string'?d.name.slice(0,30):"",look:d.look==='clock'?'clock':'blocks',color:Object.prototype.hasOwnProperty.call(COLORS,d.color)?d.color:'blue',secs:['off','last10','all'].includes(d.secs)?d.secs:'all',
-    bank:Math.max(0,num(d.bank)),total:Math.max(0,num(d.total)),running:d.running===true,paused:d.paused===true,endsAt:num(d.endsAt)};
-}
-const rem=s=>s.running?Math.max(0,(s.endsAt-Date.now())/1000):s.bank;
-function ph(s){
-  if(s.running){const past=Date.now()-s.endsAt;return past<0?'run':past<600000?'done':'empty'}
-  return s.bank>0?(s.paused?'paused':'wait'):'empty';
-}
-function clock(sec){sec=Math.ceil(sec);const m=Math.floor(sec/60),r=sec%60;return m+':'+String(r).padStart(2,'0')}
-function tm(at){const d=new Date(at),t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString([],{weekday:'short'})+' '+t}
-function reset(s){s.bank=0;s.total=0;s.running=false;s.paused=false;s.endsAt=0}
-
-function act(fn){
-  if(!ready)return;
-  const s=JSON.parse(JSON.stringify(S));
-  if(fn(s)===false)return;
-  const old=S;S=s;changed(old,S,true);render(true);
-  if(localMode)keep('timeout-state',JSON.stringify(s));
-  if(!ref)return;
-  chain=chain.then(()=>ref.set(s)).catch(e=>setSync('err',e&&e.code));
-}
-function add(min){act(s=>{
-  if(s.running&&s.endsAt<=Date.now())reset(s);
-  if(min<0&&ph(s)==='empty')return false;
-  const d=min*60;
-  if(s.running){const r=rem(s)+d;if(r<=0)reset(s);else{s.endsAt=Date.now()+r*1000;s.total=Math.max(r,s.total+d)}}
-  else{s.bank=Math.max(0,s.bank+d);if(s.bank<=0)reset(s);else s.total=Math.max(s.bank,s.total+d)}
-})}
-function start(){act(s=>{const p=ph(s);if(p!=='wait'&&p!=='paused')return false;s.running=true;s.paused=false;s.endsAt=Date.now()+s.bank*1000;s.total=Math.max(s.total,s.bank);s.bank=0})}
-function pause(){act(s=>{if(ph(s)!=='run')return false;s.bank=Math.ceil(rem(s));s.running=false;s.paused=true;s.endsAt=0})}
-function clear(){act(s=>{if(ph(s)==='empty'&&!s.running)return false;reset(s)})}
-
-const live=()=>sound&&ac&&ac.state==='running';
-function tone(f,t0,d,v=.3){if(!sound||!ac)return;try{const t=ac.currentTime+t0,g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d);g.connect(ac.destination);for(const [m,a] of [[1,1],[2,.25],[3,.08]]){const o=ac.createOscillator(),h=ac.createGain();o.type='sine';o.frequency.value=f*m;h.gain.value=a;o.connect(h);h.connect(g);o.start(t);o.stop(t+d+.05)}}catch(e){}}
-function unlock(){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().then(sndUI,sndUI)}catch(e){}sndUI()}
-function sndUI(){
-  $('kSound').textContent=sound?'Sound on':'Sound off';$('kSound').setAttribute('aria-pressed',String(sound));
-  for(const b of document.querySelectorAll('[data-snd]'))b.setAttribute('aria-pressed',String((b.dataset.snd==='on')===sound));
-  $('kTap').hidden=!(sound&&!live());
-}
-function setSound(on){sound=on;keep('timeout-sound-v2',on?'on':'off');if(on){unlock();setTimeout(()=>tone(660,0,.3),60)}sndUI()}
-const shown=s=>{const p=ph(s);return p==='run'?rem(s):(p==='wait'||p==='paused')?s.bank:0};
-function changed(a,b,mine){const p=ph(b);if(p==='empty'||p==='done'){loudQ=0;return}const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d,mine)}
-// Added minutes arrive one at a time, GAP ms apart: a circle, a "ba-dump" and a counting bubble each.
-const GAP=1000;let shownN=-1,tgtN=0,burst=0,loudQ=0,revealT=null;
-function pop(d){d.classList.remove('pop');void d.offsetWidth;d.classList.add('pop')}
-function bubble(t,neg){for(const o of document.querySelectorAll('.bub'))o.remove();const b=document.createElement('div');b.className='bub'+(neg?' neg':'');b.textContent=t;$(view==='kid'?'kStage':'rStage').appendChild(b);setTimeout(()=>b.remove(),1900)}
-// New minutes queue up and arrive one circle at a time, GAP ms apart, however fast time is added.
-// Every screen shows them arriving; the sound plays on the kid screen and on the phone that added, so two open phones don't double up.
-function revealNext(){
-  if(shownN>=tgtN){revealT=null;burst=0;return}
-  shownN++;burst++;
-  revealT=setTimeout(revealNext,GAP); // book the next slot first, so the redraw below can't start a second queue
-  for(const c of C){const b=c.blks[shownN-1];if(b){b.classList.remove('pending','new');void b.offsetWidth;b.classList.add('new')}}
-  pop($(view==='kid'?'kDial':'rDial'));bubble('+'+burst+' min');
-  if(view==='kid'||loudQ>0){tone(262,0,.3);tone(196,.2,.5)}
-  if(loudQ>0)loudQ--;
-  render(false);
-}
-function bump(dlt,mine){
-  const m=Math.round(dlt/60);if(!m)return;
-  if(m>0){if(mine)loudQ+=m;return}
-  pop($(view==='kid'?'kDial':'rDial'));bubble('−'+(-m)+' min',true);
-  if(view==='kid'||mine)tone(330,0,.4);
-}
-function chime(){for(const r of [0,2.2]){tone(523,r,1.2,.32);tone(659,r+.25,1.2,.32);tone(784,r+.5,1.2,.32);tone(1047,r+.75,1.8,.28)}}
-function keepAwake(){try{if(view==='kid'&&navigator.wakeLock&&!wake)navigator.wakeLock.request('screen').then(w=>{wake=w;w.addEventListener('release',()=>{wake=null})},()=>{})}catch(e){}}
-function showBar(){$('kBar').hidden=false;clearTimeout(barT);barT=setTimeout(()=>{$('kBar').hidden=true},5000)}
-
-// Circle rows, drawn the same way on the kid screen and in the remote's preview, at different sizes.
-const C=[
-  {box:$('kBlocks'),blks:[],n:-1,fit:()=>{const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;return [Math.min(w-48,1200),h*(w>h?.5:.58),220]}},
-  {box:$('rBlocks'),blks:[],n:-1,fit:()=>[Math.min(document.documentElement.clientWidth,560)-64,230,110]}
-];
-function sizeBlocks(c){
-  if(c.n<1)return;
-  const f=c.fit(),cols=Math.min(5,c.n),rows=Math.ceil(c.n/5),tens=Math.floor((rows-1)/2);
-  const s=Math.floor(Math.min(f[0]/(cols*1.2),f[1]/(rows*1.2+tens*.3),f[2]));
-  c.box.style.setProperty('--s',Math.max(18,s)+'px');
-}
-function buildBlocks(c,n){
-  c.n=n;sizeBlocks(c);
-  while(c.blks.length>n){const b=c.blks.pop(),row=b.parentNode;row.removeChild(b);if(!row.children.length)c.box.removeChild(row)}
-  while(c.blks.length<n){let row=c.box.lastElementChild;if(!row||row.children.length>=5){row=document.createElement('div');row.className='br';c.box.appendChild(row)}const b=document.createElement('div');b.className='blk pending';b.innerHTML=(CONIC?'':ARC)+CK+'<b></b>';row.appendChild(b);c.blks.push(b)}
-}
-
-function setSync(k,why){
-  const t={wait:'Connecting…',live:'Live sync',slow:"Can't reach sync yet",local:'This device only',err:'Sync stopped'}[k];
-  $('rSync').textContent=t;$('rSync').dataset.k=k;
-  $('kSync').textContent=t;$('kSync').hidden=k==='live'||k==='wait';
-  const n={slow:"Can't reach sync yet. Buttons turn on once this page connects.",local:'Not syncing: this copy has no Firebase settings yet, so it works on this device only. See README.md.',err:'Sync stopped'+(why?' ('+why+')':'')+'. Reload the page to try again.'+(why==='permission-denied'?' Permission denied usually means the Firestore rules from README.md step 2 are missing.':'')}[k];
-  $('rNote').hidden=!n;$('rNote').textContent=n||'';
-}
-
-function render(full){
-  const s=S,p=ph(s),r=shown(s),anim=animOK;
-  const frac=s.total>0&&r>0?Math.min(1,r/s.total):0,n=Math.ceil(s.total/60);
-  for(const d of [$('kDial'),$('rDial')]){if(!CONIC)drawArc(d,p==='done'?0:frac);d.style.setProperty('--p',frac);d.style.setProperty('--n',Math.max(1,n));d.classList.toggle('ticks',n>=2&&n<=30&&r>0);d.classList.toggle('done',p==='done')}
-  document.documentElement.style.setProperty('--main',COLORS[s.color]||COLORS.blue);
-  const blocks=s.look!=='clock';
-  $('kid').classList.toggle('blocks',blocks);
-  const nb=p==='empty'?0:n,el=Math.max(0,s.total-r);
-  if((prevPh==='done'||prevPh==='empty')&&nb>0&&p!=='done'&&p!=='empty'&&animOK)shownN=0; // a fresh time out arrives from the first circle
-  if(shownN<0||!animOK||nb<shownN)shownN=nb; // instant on load and when time is taken away
-  tgtN=nb;if(shownN<nb&&!revealT)revealT=setTimeout(revealNext,0);
-  const cur=Math.min(nb-1,Math.floor(el/60)),inMin=el-cur*60;let txt='';
-  if(s.secs!=='off'&&(p==='run'||p==='paused')&&cur>=0){if(s.secs==='all')txt=String(Math.min(60,Math.floor(inMin)+1));else{const lf=Math.ceil(60-inMin-1e-6);if(lf>0&&lf<=10)txt=String(lf)}}
-  for(const c of C){
-    if(nb!==c.n)buildBlocks(c,nb);
-    c.blks.forEach((b,i)=>{b.classList.toggle('pending',i>=shownN);const f=p==='done'?0:Math.min(1,Math.max(0,1-(el-i*60)/60));b.style.setProperty('--f',f.toFixed(4));b.classList.toggle('used',f<=0);if(!CONIC)drawArc(b,f);const v=i===cur?txt:'';b.classList.toggle('cnt',!!v);const t=b.lastChild;if(t.textContent!==v)t.textContent=v});
+  var $ = function $(id) {
+    return document.getElementById(id);
+  };
+  var all = function all(sel) {
+    return Array.prototype.slice.call(document.querySelectorAll(sel));
+  }; // NodeLists aren't iterable on iOS 9
+  var CK = '<svg class="ck" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.5"/><path d="M31 52l13 13 26-28"/></svg>'; // finished-minute ring and check, drawn as SVG so it looks the same on every device
+  // Old Safari (iOS 10-12.1) can't draw conic gradients, so there each pie is an SVG path that empties clockwise from 12.
+  var CONIC = !!(window.CSS && CSS.supports && CSS.supports('background', 'conic-gradient(red,red)'));
+  if (!CONIC) document.documentElement.classList.add('noconic');
+  var ARC = '<svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><path/></svg>';
+  function arcPath(f) {
+    if (f <= 0.0005) return '';
+    if (f >= 0.9995) return 'M50,0A50,50 0 1 1 50,100A50,50 0 1 1 50,0Z';
+    var a = (1 - f) * 2 * Math.PI;
+    return 'M50,50L' + (50 + 50 * Math.sin(a)).toFixed(2) + ',' + (50 - 50 * Math.cos(a)).toFixed(2) + 'A50,50 0 ' + (f > .5 ? 1 : 0) + ' 1 50,0Z';
   }
-  const nm=s.name.trim();
-  $('kTitle').textContent=nm?nm+"'s time out":'';$('kTitle').hidden=!nm;
-  const left=Math.max(0,Math.ceil(r/60)-(nb-shownN));
-  let big,lab;
-  if(blocks){big=p==='done'?'All done!':p==='empty'?'':String(left);lab=p==='done'?'':p==='empty'?'No time out':(left===1?'minute':'minutes')+(p==='run'?' left':p==='paused'?' left, paused':' to do')}
-  else{big=p==='done'?'All done!':clock(r);lab={run:'Time out',wait:'Waiting',paused:'Paused',done:'Great job',empty:'No time out'}[p]}
-  for(const [nId,tId] of [['kNum','kStatus'],['rNum','rStatus']]){$(nId).textContent=big;$(tId).textContent=lab;$(nId).hidden=!big;$(tId).hidden=!lab;$(nId).classList.toggle('word',p==='done')}
-  $('rView').classList.toggle('blocks',blocks);
-  $('rSub').textContent=p==='run'?clock(r)+' left, counting down on the kid screen':p==='wait'?clock(s.bank)+' waiting. Tap Start when you are home.':p==='paused'?'Paused with '+clock(s.bank)+' left. Tap Start to finish it.':p==='done'?'Finished at '+tm(s.endsAt):'Add time to start a time out';
-  for(const b of document.querySelectorAll('[data-add]'))b.disabled=!ready;
-  $('rMinus').disabled=!ready||p==='empty'||p==='done';
-  $('rStart').hidden=p==='run';$('rPause').hidden=p!=='run';
-  $('rStart').disabled=!ready||!(p==='wait'||p==='paused');$('rPause').disabled=!ready;
-  $('rClear').disabled=!ready||(p==='empty'&&!s.running);
-  if(full){
-    for(const [attr,key] of [['secs','secs'],['color','color'],['look','look']])for(const b of document.querySelectorAll('[data-'+attr+']')){b.setAttribute('aria-pressed',String(b.dataset[attr]===s[key]));b.disabled=!ready}
-    if(document.activeElement!==$('rName'))$('rName').value=s.name;
+  function drawArc(el, f) {
+    var path = el.querySelector('.arc path'),
+      d = arcPath(f);
+    if (path && path.getAttribute('d') !== d) path.setAttribute('d', d);
   }
-  if(p==='done'&&prevPh==='run')chime();
-  prevPh=p;
-}
+  var COLORS = {
+    blue: "#2f6fdb",
+    purple: "#7c4dff",
+    teal: "#0d9488",
+    red: "#e8432e"
+  };
+  var blank = function blank() {
+    return {
+      name: "",
+      look: "blocks",
+      color: "blue",
+      secs: "all",
+      bank: 0,
+      total: 0,
+      running: false,
+      paused: false,
+      endsAt: 0
+    };
+  };
+  var CODE_RE = /^[a-z0-9]{20}$/;
+  var S = blank(),
+    ref = null,
+    ready = false,
+    chain = Promise.resolve(),
+    view = 'remote',
+    mode = 'app',
+    localMode = false,
+    animOK = false,
+    prevPh = '',
+    seenLive = false,
+    ac = null,
+    wake = null,
+    barT = null,
+    qrWhich = 'kid';
+  var store = function store(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch (e) {
+      return null;
+    }
+  };
+  var keep = function keep(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch (e) {}
+  };
+  var sound = store('timeout-sound-v2') !== 'off';
 
-function loadScript(src){return new Promise((ok,no)=>{const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no({code:'load'});document.head.appendChild(el)})}
-function drawQR(){
-  if(!code||localMode)return;
-  const url=linkFor(qrWhich);
-  $('rUrl').textContent=url;
-  $('qrText').textContent=qrWhich==='kid'?"Scan with the tablet's camera. It opens straight to the kid screen.":"Scan with the other parent's phone camera. It opens this remote, connected to the same timer.";
-  for(const b of document.querySelectorAll('[data-qr]'))b.setAttribute('aria-pressed',String(b.dataset.qr===qrWhich));
-  (window.qrcode?Promise.resolve():loadScript('vendor/qrcode.js'))
-    .then(()=>{const q=window.qrcode(0,'M');q.addData(url);q.make();$('qrBox').innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true})})
-    .catch(()=>{$('qrBox').textContent='QR code unavailable. Use Copy link.'});
-}
+  // family code: lives in the link (?family=...) and in this browser
+  var code = (location.search.match(/[?&]family=([a-z0-9]+)/) || [])[1];
+  if (!CODE_RE.test(code || '')) code = store('timeout-family');
+  if (!CODE_RE.test(code || '')) code = null;
+  function keepCode() {
+    keep('timeout-family', code);
+    if ((location.search.match(/[?&]family=([a-z0-9]+)/) || [])[1] !== code) history.replaceState(null, '', location.pathname + '?family=' + code + location.hash);
+  }
+  function newCode() {
+    var a = 'abcdefghijkmnopqrstuvwxyz23456789',
+      b = new Uint8Array(20);
+    crypto.getRandomValues(b);
+    return Array.from(b, function (x) {
+      return a[x % a.length];
+    }).join('');
+  }
+  function linkFor(v) {
+    return location.protocol + '//' + location.host + location.pathname + '?family=' + code + '#' + v;
+  }
+  if (code) keepCode();
+  var num = function num(v) {
+    var d = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 0;
+    return typeof v === 'number' && isFinite(v) ? v : d;
+  };
+  function norm(d) {
+    if (!d || typeof d !== 'object') return blank();
+    return {
+      name: typeof d.name === 'string' ? d.name.slice(0, 30) : "",
+      look: d.look === 'clock' ? 'clock' : 'blocks',
+      color: Object.prototype.hasOwnProperty.call(COLORS, d.color) ? d.color : 'blue',
+      secs: ['off', 'last10', 'all'].includes(d.secs) ? d.secs : 'all',
+      bank: Math.max(0, num(d.bank)),
+      total: Math.max(0, num(d.total)),
+      running: d.running === true,
+      paused: d.paused === true,
+      endsAt: num(d.endsAt)
+    };
+  }
+  var rem = function rem(s) {
+    return s.running ? Math.max(0, (s.endsAt - Date.now()) / 1000) : s.bank;
+  };
+  function ph(s) {
+    if (s.running) {
+      var past = Date.now() - s.endsAt;
+      return past < 0 ? 'run' : past < 600000 ? 'done' : 'empty';
+    }
+    return s.bank > 0 ? s.paused ? 'paused' : 'wait' : 'empty';
+  }
+  function clock(sec) {
+    sec = Math.ceil(sec);
+    var m = Math.floor(sec / 60),
+      r = sec % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function tm(at) {
+    var d = new Date(at),
+      t = d.toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit'
+      });
+    return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], {
+      weekday: 'short'
+    }) + ' ' + t;
+  }
+  function reset(s) {
+    s.bank = 0;
+    s.total = 0;
+    s.running = false;
+    s.paused = false;
+    s.endsAt = 0;
+  }
+  function act(fn) {
+    if (!ready) return;
+    var s = JSON.parse(JSON.stringify(S));
+    if (fn(s) === false) return;
+    var old = S;
+    S = s;
+    changed(old, S, true);
+    render(true);
+    if (localMode) keep('timeout-state', JSON.stringify(s));
+    if (!ref) return;
+    chain = chain.then(function () {
+      return ref.set(s);
+    }).catch(function (e) {
+      return setSync('err', e && e.code);
+    });
+  }
+  function add(min) {
+    act(function (s) {
+      if (s.running && s.endsAt <= Date.now()) reset(s);
+      if (min < 0 && ph(s) === 'empty') return false;
+      var d = min * 60;
+      if (s.running) {
+        var r = rem(s) + d;
+        if (r <= 0) reset(s);else {
+          s.endsAt = Date.now() + r * 1000;
+          s.total = Math.max(r, s.total + d);
+        }
+      } else {
+        s.bank = Math.max(0, s.bank + d);
+        if (s.bank <= 0) reset(s);else s.total = Math.max(s.bank, s.total + d);
+      }
+    });
+  }
+  function start() {
+    act(function (s) {
+      var p = ph(s);
+      if (p !== 'wait' && p !== 'paused') return false;
+      s.running = true;
+      s.paused = false;
+      s.endsAt = Date.now() + s.bank * 1000;
+      s.total = Math.max(s.total, s.bank);
+      s.bank = 0;
+    });
+  }
+  function pause() {
+    act(function (s) {
+      if (ph(s) !== 'run') return false;
+      s.bank = Math.ceil(rem(s));
+      s.running = false;
+      s.paused = true;
+      s.endsAt = 0;
+    });
+  }
+  function clear() {
+    act(function (s) {
+      if (ph(s) === 'empty' && !s.running) return false;
+      reset(s);
+    });
+  }
+  var unlocked = false;
+  var live = function live() {
+    return sound && ac && (ac.state === 'running' || ac.state === undefined && unlocked);
+  };
+  function tone(f, t0, d) {
+    var v = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : .3;
+    if (!sound || !ac) return;
+    try {
+      var t = ac.currentTime + t0,
+        g = ac.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(v, t + .015);
+      g.gain.exponentialRampToValueAtTime(.001, t + d);
+      g.connect(ac.destination);
+      [[1, 1], [2, .25], [3, .08]].forEach(function (ma) {
+        var o = ac.createOscillator(),
+          h = ac.createGain();
+        o.type = 'sine';
+        o.frequency.value = f * ma[0];
+        h.gain.value = ma[1];
+        o.connect(h);
+        h.connect(g);
+        o.start(t);
+        o.stop(t + d + .05);
+      });
+    } catch (e) {}
+  }
+  function unlock() {
+    if (!sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (!unlocked) {
+        // Old iOS only allows sound after something plays inside a tap: play one silent sample.
+        var src = ac.createBufferSource();
+        src.buffer = ac.createBuffer(1, 1, 22050);
+        src.connect(ac.destination);
+        src.start(0);
+        unlocked = true;
+      }
+      if (ac.state && ac.state !== 'running' && ac.resume) ac.resume().then(sndUI, sndUI);
+    } catch (e) {}
+    sndUI();
+  }
+  function sndUI() {
+    $('kSound').textContent = sound ? 'Sound on' : 'Sound off';
+    $('kSound').setAttribute('aria-pressed', String(sound));
+    all('[data-snd]').forEach(function (b) {
+      return b.setAttribute('aria-pressed', String(b.dataset.snd === 'on' === sound));
+    });
+    $('kTap').hidden = !(sound && !live());
+  }
+  function setSound(on) {
+    sound = on;
+    keep('timeout-sound-v2', on ? 'on' : 'off');
+    if (on) {
+      unlock();
+      setTimeout(function () {
+        return tone(660, 0, .3);
+      }, 60);
+    }
+    sndUI();
+  }
+  var shown = function shown(s) {
+    var p = ph(s);
+    return p === 'run' ? rem(s) : p === 'wait' || p === 'paused' ? s.bank : 0;
+  };
+  function changed(a, b, mine) {
+    var p = ph(b);
+    if (p === 'empty' || p === 'done') {
+      loudQ = 0;
+      return;
+    }
+    var d = shown(b) - shown(a);
+    if (Math.abs(d) >= 30) bump(d, mine);
+  }
+  // Added minutes arrive one at a time, GAP ms apart: a circle, a "ba-dump" and a counting bubble each.
+  var GAP = 1000;
+  var shownN = -1,
+    tgtN = 0,
+    burst = 0,
+    loudQ = 0,
+    revealT = null;
+  function pop(d) {
+    d.classList.remove('pop');
+    void d.offsetWidth;
+    d.classList.add('pop');
+  }
+  function bubble(t, neg) {
+    all('.bub').forEach(function (o) {
+      return o.parentNode.removeChild(o);
+    });
+    var b = document.createElement('div');
+    b.className = 'bub' + (neg ? ' neg' : '');
+    b.textContent = t;
+    $(view === 'kid' ? 'kStage' : 'rStage').appendChild(b);
+    setTimeout(function () {
+      if (b.parentNode) b.parentNode.removeChild(b);
+    }, 1900);
+  }
+  // New minutes queue up and arrive one circle at a time, GAP ms apart, however fast time is added.
+  // Every screen shows them arriving; the sound plays on the kid screen and on the phone that added, so two open phones don't double up.
+  function revealNext() {
+    if (shownN >= tgtN) {
+      revealT = null;
+      burst = 0;
+      return;
+    }
+    shownN++;
+    burst++;
+    revealT = setTimeout(revealNext, GAP); // book the next slot first, so the redraw below can't start a second queue
+    C.forEach(function (c) {
+      var b = c.blks[shownN - 1];
+      if (b) {
+        b.classList.remove('pending');
+        b.classList.remove('new');
+        void b.offsetWidth;
+        b.classList.add('new');
+      }
+    });
+    pop($(view === 'kid' ? 'kDial' : 'rDial'));
+    bubble('+' + burst + ' min');
+    if (view === 'kid' || loudQ > 0) {
+      tone(262, 0, .3);
+      tone(196, .2, .5);
+    }
+    if (loudQ > 0) loudQ--;
+    render(false);
+  }
+  function bump(dlt, mine) {
+    var m = Math.round(dlt / 60);
+    if (!m) return;
+    if (m > 0) {
+      if (mine) loudQ += m;
+      return;
+    }
+    pop($(view === 'kid' ? 'kDial' : 'rDial'));
+    bubble('−' + -m + ' min', true);
+    if (view === 'kid' || mine) tone(330, 0, .4);
+  }
+  function chime() {
+    [0, 2.2].forEach(function (r) {
+      tone(523, r, 1.2, .32);
+      tone(659, r + .25, 1.2, .32);
+      tone(784, r + .5, 1.2, .32);
+      tone(1047, r + .75, 1.8, .28);
+    });
+  }
+  function keepAwake() {
+    try {
+      if (view === 'kid' && navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(function (w) {
+        wake = w;
+        w.addEventListener('release', function () {
+          wake = null;
+        });
+      }, function () {});
+    } catch (e) {}
+  }
+  function showBar() {
+    $('kBar').hidden = false;
+    clearTimeout(barT);
+    barT = setTimeout(function () {
+      $('kBar').hidden = true;
+    }, 5000);
+  }
 
-function route(){
-  $('start').hidden=mode!=='start';
-  if(mode==='start'){$('kid').hidden=$('remote').hidden=true;return}
-  let v=location.hash.slice(1);
-  if(v!=='kid'&&v!=='remote')v=store('timeout-view');
-  if(v!=='kid')v='remote';
-  view=v;$('kid').hidden=v!=='kid';$('remote').hidden=v!=='remote';
-  keep('timeout-view',v);
-  if(v==='kid')showBar();
-  render(true);C.forEach(sizeBlocks);
-}
-
-for(const b of document.querySelectorAll('[data-add]'))b.addEventListener('click',()=>add(+b.dataset.add));
-for(const b of document.querySelectorAll('[data-secs]'))b.addEventListener('click',()=>{const v=b.dataset.secs;act(s=>{if(s.secs===v)return false;s.secs=v})});
-for(const b of document.querySelectorAll('[data-color]'))b.addEventListener('click',()=>{const v=b.dataset.color;act(s=>{if(s.color===v)return false;s.color=v})});
-for(const b of document.querySelectorAll('[data-look]'))b.addEventListener('click',()=>{const v=b.dataset.look;act(s=>{if(s.look===v)return false;s.look=v})});
-for(const b of document.querySelectorAll('[data-qr]'))b.addEventListener('click',()=>{qrWhich=b.dataset.qr;drawQR()});
-$('rMinus').addEventListener('click',()=>add(-1));
-$('rStart').addEventListener('click',start);
-$('rPause').addEventListener('click',pause);
-$('rClear').addEventListener('click',clear);
-$('rName').addEventListener('change',()=>{const v=$('rName').value.trim().slice(0,30);act(s=>{if(v===s.name)return false;s.name=v})});
-$('rCopy').addEventListener('click',()=>{const b=$('rCopy'),url=$('rUrl').textContent;try{navigator.clipboard.writeText(url).then(()=>{b.textContent='Copied';setTimeout(()=>{b.textContent='Copy link'},1800)},()=>{b.textContent='Copy the link below'})}catch(e){b.textContent='Copy the link below'}});
-$('kid').addEventListener('click',()=>{showBar();keepAwake()});
-$('kSound').addEventListener('click',e=>{e.stopPropagation();setSound(!sound);showBar()});
-for(const b of document.querySelectorAll('[data-snd]'))b.addEventListener('click',e=>{e.stopPropagation();setSound(b.dataset.snd==='on')});
-document.addEventListener('click',unlock,true);
-document.addEventListener('touchend',unlock,true);
-if(!document.fullscreenEnabled)$('kFull').hidden=true;
-$('kFull').addEventListener('click',()=>{try{const q=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(q&&q.catch)q.catch(()=>{$('kFull').hidden=true})}catch(e){$('kFull').hidden=true}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view==='kid')keepAwake()});
-addEventListener('resize',()=>C.forEach(sizeBlocks));
-addEventListener('hashchange',route);
-
-function startLocal(){
-  localMode=true;ready=true;animOK=false;$('qrWrap').hidden=true;
-  try{S=norm(JSON.parse(store('timeout-state')||'null'))}catch(e){S=blank()}
-  setSync('local');render(true);animOK=true;
-}
-function startSync(cfg){
-  setSync('wait');drawQR();
-  const slow=setTimeout(()=>{if(!ready)setSync('slow')},10000);
-  // Firebase 8's classic builds, so old iPhones (iOS 10.3+) can run it. snap.exists is a property in this API.
-  (window.firebase?Promise.resolve():loadScript('vendor/firebase-app.js'))
-  .then(()=>window.firebase.firestore?null:loadScript('vendor/firebase-firestore.js'))
-  .then(()=>{
-    window.firebase.initializeApp(cfg);
-    const r=window.firebase.firestore().collection('rooms').doc(code);
-    ref={set:d=>r.set(d)};
-    r.onSnapshot({includeMetadataChanges:true},snap=>{
-      const fresh=!snap.metadata.fromCache;
-      if(fresh&&!ready){clearTimeout(slow);ready=true;setSync('live')}
-      if(snap.metadata.hasPendingWrites)return;
-      const old=S,quiet=!seenLive;if(fresh)seenLive=true;
-      if(quiet)animOK=false;
-      S=norm(snap.exists?snap.data():null);
-      if(!quiet)changed(old,S);
+  // Circle rows, drawn the same way on the kid screen and in the remote's preview, at different sizes.
+  var C = [{
+    box: $('kBlocks'),
+    blks: [],
+    n: -1,
+    fit: function fit() {
+      var w = document.documentElement.clientWidth,
+        h = document.documentElement.clientHeight;
+      return [Math.min(w - 48, 1200), h * (w > h ? .5 : .58), 220];
+    }
+  }, {
+    box: $('rBlocks'),
+    blks: [],
+    n: -1,
+    fit: function fit() {
+      return [Math.min(document.documentElement.clientWidth, 560) - 64, 230, 110];
+    }
+  }];
+  function sizeBlocks(c) {
+    if (c.n < 1) return;
+    var f = c.fit(),
+      cols = Math.min(5, c.n),
+      rows = Math.ceil(c.n / 5),
+      tens = Math.floor((rows - 1) / 2);
+    var s = Math.floor(Math.min(f[0] / (cols * 1.2), f[1] / (rows * 1.2 + tens * .3), f[2]));
+    c.box.style.setProperty('--s', Math.max(18, s) + 'px');
+  }
+  function buildBlocks(c, n) {
+    c.n = n;
+    sizeBlocks(c);
+    while (c.blks.length > n) {
+      var b = c.blks.pop(),
+        row = b.parentNode;
+      row.removeChild(b);
+      if (!row.children.length) c.box.removeChild(row);
+    }
+    while (c.blks.length < n) {
+      var _row = c.box.lastElementChild;
+      if (!_row || _row.children.length >= 5) {
+        _row = document.createElement('div');
+        _row.className = 'br';
+        c.box.appendChild(_row);
+      }
+      var _b = document.createElement('div');
+      _b.className = 'blk pending';
+      _b.innerHTML = (CONIC ? '' : ARC) + CK + '<b></b>';
+      _row.appendChild(_b);
+      c.blks.push(_b);
+    }
+  }
+  function setSync(k, why) {
+    var t = {
+      wait: 'Connecting…',
+      live: 'Live sync',
+      slow: "Can't reach sync yet",
+      local: 'This device only',
+      err: 'Sync stopped'
+    }[k];
+    $('rSync').textContent = t;
+    $('rSync').dataset.k = k;
+    $('kSync').textContent = t;
+    $('kSync').hidden = k === 'live' || k === 'wait';
+    var n = {
+      slow: "Can't reach sync yet. Buttons turn on once this page connects.",
+      local: 'Not syncing: this copy has no Firebase settings yet, so it works on this device only. See README.md.',
+      err: 'Sync stopped' + (why ? ' (' + why + ')' : '') + '. Reload the page to try again.' + (why === 'permission-denied' ? ' Permission denied usually means the Firestore rules from README.md step 2 are missing.' : '')
+    }[k];
+    $('rNote').hidden = !n;
+    $('rNote').textContent = n || '';
+  }
+  function render(full) {
+    var s = S,
+      p = ph(s),
+      r = shown(s),
+      anim = animOK;
+    var frac = s.total > 0 && r > 0 ? Math.min(1, r / s.total) : 0,
+      n = Math.ceil(s.total / 60);
+    [$('kDial'), $('rDial')].forEach(function (d) {
+      if (!CONIC) drawArc(d, p === 'done' ? 0 : frac);
+      d.style.setProperty('--p', frac);
+      d.style.setProperty('--n', Math.max(1, n));
+      d.classList.toggle('ticks', n >= 2 && n <= 30 && r > 0);
+      d.classList.toggle('done', p === 'done');
+    });
+    document.documentElement.style.setProperty('--main', COLORS[s.color] || COLORS.blue);
+    var blocks = s.look !== 'clock';
+    $('kid').classList.toggle('blocks', blocks);
+    var nb = p === 'empty' ? 0 : n,
+      el = Math.max(0, s.total - r);
+    if ((prevPh === 'done' || prevPh === 'empty') && nb > 0 && p !== 'done' && p !== 'empty' && animOK) shownN = 0; // a fresh time out arrives from the first circle
+    if (shownN < 0 || !animOK || nb < shownN) shownN = nb; // instant on load and when time is taken away
+    tgtN = nb;
+    if (shownN < nb && !revealT) revealT = setTimeout(revealNext, 0);
+    var cur = Math.min(nb - 1, Math.floor(el / 60)),
+      inMin = el - cur * 60;
+    var txt = '';
+    if (s.secs !== 'off' && (p === 'run' || p === 'paused') && cur >= 0) {
+      if (s.secs === 'all') txt = String(Math.min(60, Math.floor(inMin) + 1));else {
+        var lf = Math.ceil(60 - inMin - 1e-6);
+        if (lf > 0 && lf <= 10) txt = String(lf);
+      }
+    }
+    C.forEach(function (c) {
+      if (nb !== c.n) buildBlocks(c, nb);
+      c.blks.forEach(function (b, i) {
+        b.classList.toggle('pending', i >= shownN);
+        var f = p === 'done' ? 0 : Math.min(1, Math.max(0, 1 - (el - i * 60) / 60));
+        b.style.setProperty('--f', f.toFixed(4));
+        b.classList.toggle('used', f <= 0);
+        if (!CONIC) drawArc(b, f);
+        var v = i === cur ? txt : '';
+        b.classList.toggle('cnt', !!v);
+        var t = b.lastChild;
+        if (t.textContent !== v) t.textContent = v;
+      });
+    });
+    var nm = s.name.trim();
+    $('kTitle').textContent = nm ? nm + "'s time out" : '';
+    $('kTitle').hidden = !nm;
+    var left = Math.max(0, Math.ceil(r / 60) - (nb - shownN));
+    var big, lab;
+    if (blocks) {
+      big = p === 'done' ? 'All done!' : p === 'empty' ? '' : String(left);
+      lab = p === 'done' ? '' : p === 'empty' ? 'No time out' : (left === 1 ? 'minute' : 'minutes') + (p === 'run' ? ' left' : p === 'paused' ? ' left, paused' : ' to do');
+    } else {
+      big = p === 'done' ? 'All done!' : clock(r);
+      lab = {
+        run: 'Time out',
+        wait: 'Waiting',
+        paused: 'Paused',
+        done: 'Great job',
+        empty: 'No time out'
+      }[p];
+    }
+    [['kNum', 'kStatus'], ['rNum', 'rStatus']].forEach(function (ids) {
+      var nEl = $(ids[0]),
+        tEl = $(ids[1]);
+      nEl.textContent = big;
+      tEl.textContent = lab;
+      nEl.hidden = !big;
+      tEl.hidden = !lab;
+      nEl.classList.toggle('word', p === 'done');
+    });
+    $('rView').classList.toggle('blocks', blocks);
+    $('rSub').textContent = p === 'run' ? clock(r) + ' left, counting down on the kid screen' : p === 'wait' ? clock(s.bank) + ' waiting. Tap Start when you are home.' : p === 'paused' ? 'Paused with ' + clock(s.bank) + ' left. Tap Start to finish it.' : p === 'done' ? 'Finished at ' + tm(s.endsAt) : 'Add time to start a time out';
+    all('[data-add]').forEach(function (b) {
+      b.disabled = !ready;
+    });
+    $('rMinus').disabled = !ready || p === 'empty' || p === 'done';
+    $('rStart').hidden = p === 'run';
+    $('rPause').hidden = p !== 'run';
+    $('rStart').disabled = !ready || !(p === 'wait' || p === 'paused');
+    $('rPause').disabled = !ready;
+    $('rClear').disabled = !ready || p === 'empty' && !s.running;
+    if (full) {
+      ['secs', 'color', 'look'].forEach(function (key) {
+        return all('[data-' + key + ']').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.dataset[key] === s[key]));
+          b.disabled = !ready;
+        });
+      });
+      if (document.activeElement !== $('rName')) $('rName').value = s.name;
+    }
+    if (p === 'done' && prevPh === 'run') chime();
+    prevPh = p;
+  }
+  function loadScript(src) {
+    return new Promise(function (ok, no) {
+      var el = document.createElement('script');
+      el.src = src;
+      el.onload = ok;
+      el.onerror = function () {
+        return no({
+          code: 'load'
+        });
+      };
+      document.head.appendChild(el);
+    });
+  }
+  function drawQR() {
+    if (!code || localMode) return;
+    var url = linkFor(qrWhich);
+    $('rUrl').textContent = url;
+    $('qrText').textContent = qrWhich === 'kid' ? "Scan with the tablet's camera. It opens straight to the kid screen." : "Scan with the other parent's phone camera. It opens this remote, connected to the same timer.";
+    all('[data-qr]').forEach(function (b) {
+      return b.setAttribute('aria-pressed', String(b.dataset.qr === qrWhich));
+    });
+    (window.qrcode ? Promise.resolve() : loadScript('vendor/qrcode.js')).then(function () {
+      var q = window.qrcode(0, 'M');
+      q.addData(url);
+      q.make();
+      $('qrBox').innerHTML = q.createSvgTag({
+        cellSize: 4,
+        margin: 8,
+        scalable: true
+      });
+    }).catch(function () {
+      $('qrBox').textContent = 'QR code unavailable. Use Copy link.';
+    });
+  }
+  function route() {
+    $('start').hidden = mode !== 'start';
+    if (mode === 'start') {
+      $('kid').hidden = $('remote').hidden = true;
+      return;
+    }
+    var v = location.hash.slice(1);
+    if (v !== 'kid' && v !== 'remote') v = store('timeout-view');
+    if (v !== 'kid') v = 'remote';
+    view = v;
+    $('kid').hidden = v !== 'kid';
+    $('remote').hidden = v !== 'remote';
+    keep('timeout-view', v);
+    if (v === 'kid') showBar();
+    render(true);
+    C.forEach(sizeBlocks);
+  }
+  all('[data-add]').forEach(function (b) {
+    return b.addEventListener('click', function () {
+      return add(+b.dataset.add);
+    });
+  });
+  all('[data-secs]').forEach(function (b) {
+    return b.addEventListener('click', function () {
+      var v = b.dataset.secs;
+      act(function (s) {
+        if (s.secs === v) return false;
+        s.secs = v;
+      });
+    });
+  });
+  all('[data-color]').forEach(function (b) {
+    return b.addEventListener('click', function () {
+      var v = b.dataset.color;
+      act(function (s) {
+        if (s.color === v) return false;
+        s.color = v;
+      });
+    });
+  });
+  all('[data-look]').forEach(function (b) {
+    return b.addEventListener('click', function () {
+      var v = b.dataset.look;
+      act(function (s) {
+        if (s.look === v) return false;
+        s.look = v;
+      });
+    });
+  });
+  all('[data-qr]').forEach(function (b) {
+    return b.addEventListener('click', function () {
+      qrWhich = b.dataset.qr;
+      drawQR();
+    });
+  });
+  $('rMinus').addEventListener('click', function () {
+    return add(-1);
+  });
+  $('rStart').addEventListener('click', start);
+  $('rPause').addEventListener('click', pause);
+  $('rClear').addEventListener('click', clear);
+  $('rName').addEventListener('change', function () {
+    var v = $('rName').value.trim().slice(0, 30);
+    act(function (s) {
+      if (v === s.name) return false;
+      s.name = v;
+    });
+  });
+  $('rCopy').addEventListener('click', function () {
+    var b = $('rCopy'),
+      url = $('rUrl').textContent;
+    try {
+      navigator.clipboard.writeText(url).then(function () {
+        b.textContent = 'Copied';
+        setTimeout(function () {
+          b.textContent = 'Copy link';
+        }, 1800);
+      }, function () {
+        b.textContent = 'Copy the link below';
+      });
+    } catch (e) {
+      b.textContent = 'Copy the link below';
+    }
+  });
+  $('kid').addEventListener('click', function () {
+    showBar();
+    keepAwake();
+  });
+  $('kSound').addEventListener('click', function (e) {
+    e.stopPropagation();
+    setSound(!sound);
+    showBar();
+  });
+  all('[data-snd]').forEach(function (b) {
+    return b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setSound(b.dataset.snd === 'on');
+    });
+  });
+  document.addEventListener('click', unlock, true);
+  document.addEventListener('touchend', unlock, true);
+  if (!document.fullscreenEnabled) $('kFull').hidden = true;
+  $('kFull').addEventListener('click', function () {
+    try {
+      var q = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      if (q && q.catch) q.catch(function () {
+        $('kFull').hidden = true;
+      });
+    } catch (e) {
+      $('kFull').hidden = true;
+    }
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && view === 'kid') keepAwake();
+  });
+  addEventListener('resize', function () {
+    return C.forEach(sizeBlocks);
+  });
+  addEventListener('hashchange', route);
+  function startLocal() {
+    localMode = true;
+    ready = true;
+    animOK = false;
+    $('qrWrap').hidden = true;
+    try {
+      S = norm(JSON.parse(store('timeout-state') || 'null'));
+    } catch (e) {
+      S = blank();
+    }
+    setSync('local');
+    render(true);
+    animOK = true;
+  }
+  function startSync(cfg) {
+    setSync('wait');
+    drawQR();
+    var slow = setTimeout(function () {
+      if (!ready) setSync('slow');
+    }, 10000);
+    // Firebase 8's classic builds, so old iPhones (iOS 10.3+) can run it. snap.exists is a property in this API.
+    (window.firebase ? Promise.resolve() : loadScript('vendor/firebase-app.js')).then(function () {
+      return window.firebase.firestore ? null : loadScript('vendor/firebase-firestore.js');
+    }).then(function () {
+      window.firebase.initializeApp(cfg);
+      var r = window.firebase.firestore().collection('rooms').doc(code);
+      ref = {
+        set: function set(d) {
+          return r.set(d);
+        }
+      };
+      r.onSnapshot({
+        includeMetadataChanges: true
+      }, function (snap) {
+        var fresh = !snap.metadata.fromCache;
+        if (fresh && !ready) {
+          clearTimeout(slow);
+          ready = true;
+          setSync('live');
+        }
+        if (snap.metadata.hasPendingWrites) return;
+        var old = S,
+          quiet = !seenLive;
+        if (fresh) seenLive = true;
+        if (quiet) animOK = false;
+        S = norm(snap.exists ? snap.data() : null);
+        if (!quiet) changed(old, S);
+        render(true);
+        if (seenLive) animOK = true;
+      }, function (e) {
+        clearTimeout(slow);
+        ref = null;
+        ready = true;
+        setSync('err', e && e.code);
+        render(true);
+      });
+    }).catch(function (e) {
+      clearTimeout(slow);
+      ref = null;
+      ready = true;
+      animOK = true;
+      setSync('err', e && e.code || 'load');
       render(true);
-      if(seenLive)animOK=true;
-    },e=>{clearTimeout(slow);ref=null;ready=true;setSync('err',e&&e.code);render(true)});
-  })
-  .catch(e=>{clearTimeout(slow);ref=null;ready=true;animOK=true;setSync('err',e&&e.code||'load');render(true)});
-}
-
-const cfg=window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.projectId?window.FIREBASE_CONFIG:null;
-$('sCreate').addEventListener('click',()=>{code=newCode();keepCode();mode='app';history.replaceState(null,'',linkFor('remote'));route();startSync(cfg)});
-$('sLocal').addEventListener('click',()=>{keep('timeout-localonly','1');mode='app';route();startLocal()});
-if(cfg&&code){mode='app'}
-else if(cfg){mode='start';$('sNew').hidden=false}
-else if(store('timeout-localonly')==='1'){mode='app'}
-else{mode='start';$('sNoCfg').hidden=false}
-route();sndUI();
-if(mode==='app'){if(cfg)startSync(cfg);else startLocal()}
-setInterval(()=>{if(mode==='app')render(false)},250);
-window.__booted=true;
+    });
+  }
+  var cfg = window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId ? window.FIREBASE_CONFIG : null;
+  $('sCreate').addEventListener('click', function () {
+    code = newCode();
+    keepCode();
+    mode = 'app';
+    history.replaceState(null, '', linkFor('remote'));
+    route();
+    startSync(cfg);
+  });
+  $('sLocal').addEventListener('click', function () {
+    keep('timeout-localonly', '1');
+    mode = 'app';
+    route();
+    startLocal();
+  });
+  if (cfg && code) {
+    mode = 'app';
+  } else if (cfg) {
+    mode = 'start';
+    $('sNew').hidden = false;
+  } else if (store('timeout-localonly') === '1') {
+    mode = 'app';
+  } else {
+    mode = 'start';
+    $('sNoCfg').hidden = false;
+  }
+  route();
+  sndUI();
+  if (mode === 'app') {
+    if (cfg) startSync(cfg);else startLocal();
+  }
+  setInterval(function () {
+    if (mode === 'app') render(false);
+  }, 250);
+  window.__booted = true;
 })();
 </script>
 </body>
