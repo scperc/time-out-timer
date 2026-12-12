@@ -253,7 +253,7 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
 </div>
 <label for="rName">Child's name</label>
 <input id="rName" maxlength="30" autocomplete="off" placeholder="Shown on the kid screen">
-<p>Each device remembers whether it's the kid screen or a remote. Use Add to Home Screen in the browser's share menu so it opens with one tap.</p>
+<p>Kid screen links open the kid screen. Every other link opens this remote. Add to Home Screen saves the screen you're on, so add it from this remote on your phone and from the kid screen on the tablet.</p>
 <p>Minute circles: one circle per minute, in rows of five. The current circle counts 1 to 60 as it empties clockwise, and finished ones turn into checked outlines.</p>
 <p>Sound is on by default. Adding time plays one ba-dump per minute on the kid screen and on the phone you tap, so he learns that sound means more time out. Every open device chimes when the time out ends. Browsers only allow sound after one tap on each device, so tap the kid screen once after it opens.</p>
 </section>
@@ -371,7 +371,6 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
   if (!CODE_RE.test(code || '')) code = null;
   function keepCode() {
     keep('timeout-family', code);
-    if ((location.search.match(/[?&]family=([a-z0-9]+)/) || [])[1] !== code) history.replaceState(null, '', location.pathname + '?family=' + code + location.hash);
   }
   function newCode() {
     var a = 'abcdefghijkmnopqrstuvwxyz23456789',
@@ -381,8 +380,13 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
       return a[x % a.length];
     }).join('');
   }
+  // The address says which screen to show (view=kid), so a home-screen shortcut opens the screen it was saved on.
+  // Without view=kid the page opens the remote.
+  function pageUrl(v) {
+    return location.pathname + '?' + (code ? 'family=' + code + '&' : '') + 'view=' + v + '#' + v;
+  }
   function linkFor(v) {
-    return location.protocol + '//' + location.host + location.pathname + '?family=' + code + '#' + v;
+    return location.protocol + '//' + location.host + pageUrl(v);
   }
   if (code) keepCode();
   var num = function num(v) {
@@ -864,19 +868,24 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
       $('qrBox').textContent = 'QR code unavailable. Use Copy link.';
     });
   }
-  function route() {
+  function route(fromLink) {
     $('start').hidden = mode !== 'start';
     if (mode === 'start') {
       $('kid').hidden = $('remote').hidden = true;
       return;
     }
-    var v = location.hash.slice(1);
-    if (v !== 'kid' && v !== 'remote') v = store('timeout-view');
+    var h = location.hash.slice(1),
+      q = (location.search.match(/[?&]view=(kid|remote)/) || [])[1];
+    var v = fromLink ? h : q || h;
     if (v !== 'kid') v = 'remote';
     view = v;
     $('kid').hidden = v !== 'kid';
     $('remote').hidden = v !== 'remote';
-    keep('timeout-view', v);
+    if (location.pathname + location.search + location.hash !== pageUrl(v)) history.replaceState(null, '', pageUrl(v));
+    // Each screen has its own name, so two home-screen shortcuts on one device are easy to tell apart.
+    document.title = v === 'kid' ? 'Kid timer' : 'Timer remote';
+    var appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appTitle) appTitle.setAttribute('content', document.title);
     if (v === 'kid') showBar();
     render(true);
     C.forEach(sizeBlocks);
@@ -982,7 +991,9 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
   addEventListener('resize', function () {
     return C.forEach(sizeBlocks);
   });
-  addEventListener('hashchange', route);
+  addEventListener('hashchange', function () {
+    route(true);
+  });
   function startLocal() {
     localMode = true;
     ready = true;
