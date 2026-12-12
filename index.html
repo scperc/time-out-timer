@@ -42,7 +42,7 @@ a{color:inherit}
 </head>
 <body>
 <div id="tooOld" hidden style="padding:28px 22px;font:18px/1.5 -apple-system,Helvetica,sans-serif;color:#1d1a2b;background:#fff;min-height:100vh">This phone's browser is too old to run the time out timer. It needs iOS 10.3 or newer, or a current version of Chrome or Firefox.</div>
-<script>window.onerror=function(){var m=document.getElementById('tooOld');if(m&&!window.__booted)m.removeAttribute('hidden')};</script>
+<script>window.onerror=function(msg,src,line,col){var m=document.getElementById('tooOld');if(!m||window.__booted)return;m.removeAttribute('hidden');var d=document.createElement('div');d.style.cssText='margin-top:18px;font-size:13px;color:#686379';d.textContent='Details: '+msg+' (line '+line+(col?', column '+col:'')+')';m.appendChild(d)};</script>
 
 <main id="start" hidden>
 <style>
@@ -236,7 +236,8 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
 </main>
 
 <script>
-{
+(function(){
+'use strict';
 const $=id=>document.getElementById(id);
 const COLORS={blue:"#2f6fdb",purple:"#7c4dff",teal:"#0d9488",red:"#e8432e"};
 const blank=()=>({name:"",look:"blocks",color:"blue",secs:"all",bank:0,total:0,running:false,paused:false,endsAt:0});
@@ -317,7 +318,7 @@ function bump(dlt,mine){
   for(let k=0;k<m;k++)seq.push(setTimeout(()=>{if(kid){hold=m-1-k;pop($('kDial'));bubble('+'+(k+1)+' min')}else if(k)pop($('rDial'));tone(262,0,.3);tone(196,.2,.5);if(kid)render(false)},k*GAP));
 }
 function chime(){for(const r of [0,2.2]){tone(523,r,1.2,.32);tone(659,r+.25,1.2,.32);tone(784,r+.5,1.2,.32);tone(1047,r+.75,1.8,.28)}}
-async function keepAwake(){try{if(view==='kid'&&navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
+function keepAwake(){try{if(view==='kid'&&navigator.wakeLock&&!wake)navigator.wakeLock.request('screen').then(w=>{wake=w;w.addEventListener('release',()=>{wake=null})},()=>{})}catch(e){}}
 function showBar(){$('kBar').hidden=false;clearTimeout(barT);barT=setTimeout(()=>{$('kBar').hidden=true},5000)}
 
 function sizeBlocks(n){
@@ -384,14 +385,15 @@ function render(full){
 }
 
 function loadScript(src){return new Promise((ok,no)=>{const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no({code:'load'});document.head.appendChild(el)})}
-async function drawQR(){
+function drawQR(){
   if(!code||localMode)return;
   const url=linkFor(qrWhich);
   $('rUrl').textContent=url;
   $('qrText').textContent=qrWhich==='kid'?"Scan with the tablet's camera. It opens straight to the kid screen.":"Scan with the other parent's phone camera. It opens this remote, connected to the same timer.";
   for(const b of document.querySelectorAll('[data-qr]'))b.setAttribute('aria-pressed',String(b.dataset.qr===qrWhich));
-  try{if(!window.qrcode)await loadScript('vendor/qrcode.js');const q=window.qrcode(0,'M');q.addData(url);q.make();$('qrBox').innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true})}
-  catch(e){$('qrBox').textContent='QR code unavailable. Use Copy link.'}
+  (window.qrcode?Promise.resolve():loadScript('vendor/qrcode.js'))
+    .then(()=>{const q=window.qrcode(0,'M');q.addData(url);q.make();$('qrBox').innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true})})
+    .catch(()=>{$('qrBox').textContent='QR code unavailable. Use Copy link.'});
 }
 
 function route(){
@@ -433,13 +435,13 @@ function startLocal(){
   try{S=norm(JSON.parse(store('timeout-state')||'null'))}catch(e){S=blank()}
   setSync('local');render(true);
 }
-async function startSync(cfg){
+function startSync(cfg){
   setSync('wait');drawQR();
   const slow=setTimeout(()=>{if(!ready)setSync('slow')},10000);
-  try{
-    // Firebase 8's classic builds, so old iPhones (iOS 10.3+) can run it. snap.exists is a property in this API.
-    if(!window.firebase)await loadScript('vendor/firebase-app.js');
-    if(!window.firebase.firestore)await loadScript('vendor/firebase-firestore.js');
+  // Firebase 8's classic builds, so old iPhones (iOS 10.3+) can run it. snap.exists is a property in this API.
+  (window.firebase?Promise.resolve():loadScript('vendor/firebase-app.js'))
+  .then(()=>window.firebase.firestore?null:loadScript('vendor/firebase-firestore.js'))
+  .then(()=>{
     window.firebase.initializeApp(cfg);
     const r=window.firebase.firestore().collection('rooms').doc(code);
     ref={set:d=>r.set(d)};
@@ -454,7 +456,8 @@ async function startSync(cfg){
       render(true);
       if(seenLive)animOK=true;
     },e=>{clearTimeout(slow);ref=null;ready=true;setSync('err',e&&e.code);render(true)});
-  }catch(e){clearTimeout(slow);ref=null;ready=true;animOK=true;setSync('err',e&&e.code||'load');render(true)}
+  })
+  .catch(e=>{clearTimeout(slow);ref=null;ready=true;animOK=true;setSync('err',e&&e.code||'load');render(true)});
 }
 
 const cfg=window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.projectId?window.FIREBASE_CONFIG:null;
@@ -468,7 +471,7 @@ route();sndUI();
 if(mode==='app'){if(cfg)startSync(cfg);else startLocal()}
 setInterval(()=>{if(mode==='app')render(false)},250);
 window.__booted=true;
-}
+})();
 </script>
 </body>
 </html>
