@@ -106,6 +106,7 @@ html.noconic #start .demo i:first-child{background:var(--main)}
 .ck circle{stroke:var(--line);stroke-width:6}
 .ck path{stroke:var(--mute);stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
 .blk.new{animation:drop .6s ease-out both}
+.blk.pending{visibility:hidden}
 .blk b{position:absolute;top:19%;right:19%;bottom:19%;left:19%;border-radius:50%;background:var(--bg);display:none;align-items:center;justify-items:center;font:700 calc(var(--s)*.36)/1 Fredoka,sans-serif;color:var(--ink);letter-spacing:-.02em}
 .blk.cnt b{display:grid}
 @keyframes drop{0%{transform:scale(0);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:none}}
@@ -141,7 +142,7 @@ html.noconic #start .demo i:first-child{background:var(--main)}
 .pill{font-size:13px;padding:4px 12px;border-radius:999px;background:var(--track);color:var(--mute);font-weight:700;white-space:nowrap}
 .pill[data-k=live]{color:var(--ink)}
 .pill[data-k=live]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--main);margin-right:6px;vertical-align:1px}
-.status{padding:20px 16px;border-radius:24px;background:var(--card);margin:16px 0 12px;text-align:center}
+.status{overflow:hidden;padding:20px 16px;border-radius:24px;background:var(--card);margin:16px 0 12px;text-align:center}
 .rstage{position:relative;display:grid;justify-items:center;align-items:center;grid-gap:14px}
 #remote .dial{width:150px;height:150px}
 #rView.blocks .dial,#rView:not(.blocks) #rBlocks{display:none}
@@ -336,20 +337,28 @@ function sndUI(){
 }
 function setSound(on){sound=on;keep('timeout-sound-v2',on?'on':'off');if(on){unlock();setTimeout(()=>tone(660,0,.3),60)}sndUI()}
 const shown=s=>{const p=ph(s);return p==='run'?rem(s):(p==='wait'||p==='paused')?s.bank:0};
-function changed(a,b,mine){const p=ph(b);if(p==='empty'||p==='done'){stopSeq();return}const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d,mine)}
+function changed(a,b,mine){const p=ph(b);if(p==='empty'||p==='done'){loudQ=0;return}const d=shown(b)-shown(a);if(Math.abs(d)>=30)bump(d,mine)}
 // Added minutes arrive one at a time, GAP ms apart: a circle, a "ba-dump" and a counting bubble each.
-const GAP=1000;let seq=[],hold=0;
+const GAP=1000;let shownN=-1,tgtN=0,burst=0,loudQ=0,revealT=null;
 function pop(d){d.classList.remove('pop');void d.offsetWidth;d.classList.add('pop')}
 function bubble(t,neg){for(const o of document.querySelectorAll('.bub'))o.remove();const b=document.createElement('div');b.className='bub'+(neg?' neg':'');b.textContent=t;$(view==='kid'?'kStage':'rStage').appendChild(b);setTimeout(()=>b.remove(),1900)}
-function stopSeq(){seq.forEach(clearTimeout);seq=[];hold=0}
-// Every screen shows the circles arriving one by one; the sound plays on the kid screen and on the phone that added, so two open phones don't double up.
+// New minutes queue up and arrive one circle at a time, GAP ms apart, however fast time is added.
+// Every screen shows them arriving; the sound plays on the kid screen and on the phone that added, so two open phones don't double up.
+function revealNext(){
+  if(shownN>=tgtN){revealT=null;burst=0;return}
+  shownN++;burst++;
+  revealT=setTimeout(revealNext,GAP); // book the next slot first, so the redraw below can't start a second queue
+  for(const c of C){const b=c.blks[shownN-1];if(b){b.classList.remove('pending','new');void b.offsetWidth;b.classList.add('new')}}
+  pop($(view==='kid'?'kDial':'rDial'));bubble('+'+burst+' min');
+  if(view==='kid'||loudQ>0){tone(262,0,.3);tone(196,.2,.5)}
+  if(loudQ>0)loudQ--;
+  render(false);
+}
 function bump(dlt,mine){
   const m=Math.round(dlt/60);if(!m)return;
-  stopSeq();
-  const dial=$(view==='kid'?'kDial':'rDial'),loud=view==='kid'||mine;
-  if(m<0){pop(dial);bubble('−'+(-m)+' min',true);if(loud)tone(330,0,.4);return}
-  hold=m-1;
-  for(let k=0;k<m;k++)seq.push(setTimeout(()=>{hold=m-1-k;pop(dial);bubble('+'+(k+1)+' min');if(loud){tone(262,0,.3);tone(196,.2,.5)}render(false)},k*GAP));
+  if(m>0){if(mine)loudQ+=m;return}
+  pop($(view==='kid'?'kDial':'rDial'));bubble('−'+(-m)+' min',true);
+  if(view==='kid'||mine)tone(330,0,.4);
 }
 function chime(){for(const r of [0,2.2]){tone(523,r,1.2,.32);tone(659,r+.25,1.2,.32);tone(784,r+.5,1.2,.32);tone(1047,r+.75,1.8,.28)}}
 function keepAwake(){try{if(view==='kid'&&navigator.wakeLock&&!wake)navigator.wakeLock.request('screen').then(w=>{wake=w;w.addEventListener('release',()=>{wake=null})},()=>{})}catch(e){}}
@@ -357,8 +366,8 @@ function showBar(){$('kBar').hidden=false;clearTimeout(barT);barT=setTimeout(()=
 
 // Circle rows, drawn the same way on the kid screen and in the remote's preview, at different sizes.
 const C=[
-  {box:$('kBlocks'),blks:[],n:-1,fit:()=>[Math.min(innerWidth-48,1200),innerHeight*(innerWidth>innerHeight?.5:.58),220]},
-  {box:$('rBlocks'),blks:[],n:-1,fit:()=>[Math.min(innerWidth,560)-64,230,110]}
+  {box:$('kBlocks'),blks:[],n:-1,fit:()=>{const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;return [Math.min(w-48,1200),h*(w>h?.5:.58),220]}},
+  {box:$('rBlocks'),blks:[],n:-1,fit:()=>[Math.min(document.documentElement.clientWidth,560)-64,230,110]}
 ];
 function sizeBlocks(c){
   if(c.n<1)return;
@@ -366,11 +375,10 @@ function sizeBlocks(c){
   const s=Math.floor(Math.min(f[0]/(cols*1.2),f[1]/(rows*1.2+tens*.3),f[2]));
   c.box.style.setProperty('--s',Math.max(18,s)+'px');
 }
-function buildBlocks(c,n,anim,from){
-  const old=from!==undefined?from:(c.n<0?0:c.n),rows=[];
-  for(let r=0;r*5<n;r++){let h='';for(let i=r*5;i<Math.min(n,r*5+5);i++)h+='<div class="blk'+(anim&&i>=old?' new" style="animation-delay:'+(i-old)*GAP/1000+'s':'')+'">'+(CONIC?'':ARC)+CK+'<b></b></div>';rows.push('<div class="br">'+h+'</div>')}
-  c.box.innerHTML=rows.join('');
-  c.blks=[...c.box.querySelectorAll('.blk')];c.n=n;sizeBlocks(c);
+function buildBlocks(c,n){
+  c.n=n;sizeBlocks(c);
+  while(c.blks.length>n){const b=c.blks.pop(),row=b.parentNode;row.removeChild(b);if(!row.children.length)c.box.removeChild(row)}
+  while(c.blks.length<n){let row=c.box.lastElementChild;if(!row||row.children.length>=5){row=document.createElement('div');row.className='br';c.box.appendChild(row)}const b=document.createElement('div');b.className='blk pending';b.innerHTML=(CONIC?'':ARC)+CK+'<b></b>';row.appendChild(b);c.blks.push(b)}
 }
 
 function setSync(k,why){
@@ -389,15 +397,18 @@ function render(full){
   const blocks=s.look!=='clock';
   $('kid').classList.toggle('blocks',blocks);
   const nb=p==='empty'?0:n,el=Math.max(0,s.total-r);
+  if((prevPh==='done'||prevPh==='empty')&&nb>0&&p!=='done'&&p!=='empty'&&animOK)shownN=0; // a fresh time out arrives from the first circle
+  if(shownN<0||!animOK||nb<shownN)shownN=nb; // instant on load and when time is taken away
+  tgtN=nb;if(shownN<nb&&!revealT)revealT=setTimeout(revealNext,0);
   const cur=Math.min(nb-1,Math.floor(el/60)),inMin=el-cur*60;let txt='';
   if(s.secs!=='off'&&(p==='run'||p==='paused')&&cur>=0){if(s.secs==='all')txt=String(Math.min(60,Math.floor(inMin)+1));else{const lf=Math.ceil(60-inMin-1e-6);if(lf>0&&lf<=10)txt=String(lf)}}
   for(const c of C){
-    if(nb!==c.n)buildBlocks(c,nb,anim,(prevPh==='done'||prevPh==='empty')?0:undefined);
-    c.blks.forEach((b,i)=>{const f=p==='done'?0:Math.min(1,Math.max(0,1-(el-i*60)/60));b.style.setProperty('--f',f.toFixed(4));b.classList.toggle('used',f<=0);if(!CONIC)drawArc(b,f);const v=i===cur?txt:'';b.classList.toggle('cnt',!!v);const t=b.lastChild;if(t.textContent!==v)t.textContent=v});
+    if(nb!==c.n)buildBlocks(c,nb);
+    c.blks.forEach((b,i)=>{b.classList.toggle('pending',i>=shownN);const f=p==='done'?0:Math.min(1,Math.max(0,1-(el-i*60)/60));b.style.setProperty('--f',f.toFixed(4));b.classList.toggle('used',f<=0);if(!CONIC)drawArc(b,f);const v=i===cur?txt:'';b.classList.toggle('cnt',!!v);const t=b.lastChild;if(t.textContent!==v)t.textContent=v});
   }
   const nm=s.name.trim();
   $('kTitle').textContent=nm?nm+"'s time out":'';$('kTitle').hidden=!nm;
-  const left=Math.max(0,Math.ceil(r/60)-hold);
+  const left=Math.max(0,Math.ceil(r/60)-(nb-shownN));
   let big,lab;
   if(blocks){big=p==='done'?'All done!':p==='empty'?'':String(left);lab=p==='done'?'':p==='empty'?'No time out':(left===1?'minute':'minutes')+(p==='run'?' left':p==='paused'?' left, paused':' to do')}
   else{big=p==='done'?'All done!':clock(r);lab={run:'Time out',wait:'Waiting',paused:'Paused',done:'Great job',empty:'No time out'}[p]}
@@ -464,9 +475,9 @@ addEventListener('resize',()=>C.forEach(sizeBlocks));
 addEventListener('hashchange',route);
 
 function startLocal(){
-  localMode=true;ready=true;animOK=true;$('qrWrap').hidden=true;
+  localMode=true;ready=true;animOK=false;$('qrWrap').hidden=true;
   try{S=norm(JSON.parse(store('timeout-state')||'null'))}catch(e){S=blank()}
-  setSync('local');render(true);
+  setSync('local');render(true);animOK=true;
 }
 function startSync(cfg){
   setSync('wait');drawQR();
