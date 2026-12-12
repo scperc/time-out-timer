@@ -711,10 +711,12 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
     }
   }
   function setSync(k, why) {
+    syncK = k;
     var t = {
       wait: 'Connecting…',
       live: 'Live sync',
       slow: "Can't reach sync yet",
+      retry: 'Reconnecting…',
       local: 'This device only',
       err: 'Sync stopped'
     }[k];
@@ -724,12 +726,14 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
     $('kSync').hidden = k === 'live' || k === 'wait';
     var n = {
       slow: "Can't reach sync yet. Buttons turn on once this page connects.",
+      retry: "Can't reach sync" + (why ? ' (' + why + ')' : '') + '. Still trying every few seconds.',
       local: 'Not syncing: this copy has no Firebase settings yet, so it works on this device only. See README.md.',
       err: 'Sync stopped' + (why ? ' (' + why + ')' : '') + '. Reload the page to try again.' + (why === 'permission-denied' ? ' Permission denied usually means the Firestore rules from README.md step 2 are missing.' : '')
     }[k];
     $('rNote').hidden = !n;
     $('rNote').textContent = n || '';
   }
+  var syncK = 'wait';
   function render(full) {
     var s = S,
       p = ph(s),
@@ -993,12 +997,106 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
     render(true);
     animOK = true;
   }
+  // iOS 9's Safari can't hold Firestore's live connection open. Browsers that old (no CSS Grid) skip the
+  // Firebase code and read and write the same document through Firestore's plain REST interface instead,
+  // checking for changes every 2 seconds while the page is on screen. The same security rules apply.
+  var SIMPLE = !(window.CSS && CSS.supports && CSS.supports('display', 'grid'));
+  function restSync(cfg, slow) {
+    var url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(cfg.projectId) + '/databases/(default)/documents/rooms/' + code + '?key=' + encodeURIComponent(cfg.apiKey);
+    var writing = 0, lastWrite = 0, lastStamp = null;
+    function request(method, body) {
+      return new Promise(function (ok, no) {
+        var x = new XMLHttpRequest();
+        x.open(method, url);
+        if (body) x.setRequestHeader('Content-Type', 'application/json');
+        x.timeout = 15000;
+        x.onload = function () {
+          var j = null;
+          try {
+            j = JSON.parse(x.responseText);
+          } catch (e) {}
+          if (x.status >= 200 && x.status < 300 || x.status === 404) ok({ status: x.status, body: j });
+          else no({ code: String(j && j.error && j.error.status || 'http ' + x.status).toLowerCase().replace(/_/g, '-') });
+        };
+        x.onerror = x.ontimeout = function () {
+          no({ code: 'network' });
+        };
+        x.send(body ? JSON.stringify(body) : null);
+      });
+    }
+    function decode(f) {
+      var o = {};
+      Object.keys(f || {}).forEach(function (k) {
+        var v = f[k];
+        o[k] = 'stringValue' in v ? v.stringValue : 'booleanValue' in v ? v.booleanValue : 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue : null;
+      });
+      return o;
+    }
+    function encode(d) {
+      var f = {};
+      Object.keys(d).forEach(function (k) {
+        var v = d[k];
+        f[k] = typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : { doubleValue: v };
+      });
+      return { fields: f };
+    }
+    ref = {
+      set: function set(d) {
+        writing++;
+        return request('PATCH', encode(d)).then(function () {
+          writing--;
+          lastWrite = Date.now();
+        }, function (e) {
+          writing--;
+          lastWrite = Date.now();
+          throw e;
+        });
+      }
+    };
+    function poll() {
+      if (document.hidden) {
+        setTimeout(poll, 2000);
+        return;
+      }
+      var started = Date.now();
+      request('GET').then(function (r) {
+        if (syncK !== 'live') {
+          clearTimeout(slow);
+          ready = true;
+          setSync('live');
+          render(true);
+        }
+        if (writing || started < lastWrite) return; // a write landed while this read was out: the next read has it
+        var stamp = r.status === 404 ? 'none' : r.body && r.body.updateTime || '';
+        if (stamp === lastStamp) return;
+        lastStamp = stamp;
+        var old = S,
+          quiet = !seenLive;
+        seenLive = true;
+        if (quiet) animOK = false;
+        S = norm(r.status === 404 ? null : decode(r.body && r.body.fields));
+        if (!quiet) changed(old, S);
+        render(true);
+        animOK = true;
+      }, function (e) {
+        clearTimeout(slow);
+        setSync(e.code === 'permission-denied' ? 'err' : 'retry', e.code);
+      }).then(function () {
+        setTimeout(poll, 2000);
+      });
+    }
+    poll();
+  }
   function startSync(cfg) {
     setSync('wait');
     drawQR();
     var slow = setTimeout(function () {
       if (!ready) setSync('slow');
     }, 10000);
+    if (SIMPLE) {
+      restSync(cfg, slow);
+      return;
+    }
     // Firebase 8's classic builds, so old iPhones (iOS 10.3+) can run it. snap.exists is a property in this API.
     (window.firebase ? Promise.resolve() : loadScript('vendor/firebase-app.js')).then(function () {
       return window.firebase.firestore ? null : loadScript('vendor/firebase-firestore.js');
