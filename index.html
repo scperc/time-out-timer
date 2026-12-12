@@ -18,7 +18,9 @@
 @font-face{font-family:Nunito;font-weight:600;font-display:swap;src:url(vendor/fonts/nunito-latin-600-normal.woff2) format("woff2"),url(vendor/fonts/nunito-latin-600-normal.woff) format("woff")}
 @font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url(vendor/fonts/nunito-latin-700-normal.woff2) format("woff2"),url(vendor/fonts/nunito-latin-700-normal.woff) format("woff")}
 :root{color-scheme:light dark;--bg:#ffffff;--ink:#1d1a2b;--mute:#686379;--main:#2f6fdb;--sun:#ffc93c;--track:#f1eef6;--line:#dcd7e6;--card:#f8f6fb}
-@media (prefers-color-scheme:dark){:root{--bg:#17141f;--ink:#f4f1fa;--mute:#aaa4bd;--track:#2a2535;--line:#3a3448;--card:#201c2a}}
+@media (prefers-color-scheme:dark){html:not(.light){--bg:#17141f;--ink:#f4f1fa;--mute:#aaa4bd;--track:#2a2535;--line:#3a3448;--card:#201c2a}}
+html.dark{color-scheme:dark;--bg:#17141f;--ink:#f4f1fa;--mute:#aaa4bd;--track:#2a2535;--line:#3a3448;--card:#201c2a}
+html.light{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
 h1,h2,button,.num{font-family:Fredoka,Nunito,system-ui,sans-serif}
@@ -45,6 +47,24 @@ html.noconic .blk.used .arc,html.noconic .dial.done .arc{display:none}
 html.noconic #start .demo i:first-child{background:var(--main)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>
+// Dark or light screen, set before the page draws so it never flashes white. Each device keeps its own choice.
+// Auto follows the device's dark mode. Browsers that can't report one (Safari on iOS 9 and 10) go dark from 6 pm to 7 am.
+window.applyTheme = function () {
+  var v = 'auto', dark, h, c = document.documentElement.classList;
+  var q = function (m) { return !!(window.matchMedia && window.matchMedia(m).matches); };
+  try { v = localStorage.getItem('timeout-theme') || 'auto'; } catch (e) {}
+  if (v === 'dark') dark = true;
+  else if (v === 'light') dark = false;
+  else if (q('(prefers-color-scheme: dark)')) dark = true;
+  else if (q('(prefers-color-scheme: light)')) dark = false;
+  else { h = new Date().getHours(); dark = h >= 18 || h < 7; }
+  c.remove(dark ? 'light' : 'dark');
+  c.add(dark ? 'dark' : 'light');
+  return dark;
+};
+window.applyTheme();
+</script>
 <script src="config.js"></script>
 </head>
 <body>
@@ -128,6 +148,7 @@ html.noconic #start .demo i:first-child{background:var(--main)}
 <div class="kfoot"><div id="kTap" class="hint" hidden>Tap anywhere to allow sound</div><div id="kSync" hidden></div></div>
 <div id="kBar">
 <button id="kSound" class="ghost" aria-pressed="false">Sound off</button>
+<button id="kTheme" class="ghost">Screen: Auto</button>
 <button id="kFull" class="ghost">Full screen</button>
 <a class="ghost" href="#remote">Remote</a>
 </div>
@@ -251,11 +272,18 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
 <button data-snd="on" aria-pressed="true">On</button>
 <button data-snd="off" aria-pressed="false">Off</button>
 </div>
+<span class="lbl" id="thmLbl">Screen on this device</span>
+<div class="seg three" role="group" aria-labelledby="thmLbl">
+<button data-thm="auto" aria-pressed="true">Auto</button>
+<button data-thm="light" aria-pressed="false">Light</button>
+<button data-thm="dark" aria-pressed="false">Dark</button>
+</div>
 <label for="rName">Child's name</label>
 <input id="rName" maxlength="30" autocomplete="off" placeholder="Shown on the kid screen">
 <p>Kid screen links open the kid screen. Every other link opens this remote. Add to Home Screen saves the screen you're on, so add it from this remote on your phone and from the kid screen on the tablet.</p>
 <p>Minute circles: one circle per minute, in rows of five. The current circle counts 1 to 60 as it empties clockwise, and finished ones turn into checked outlines.</p>
 <p>Sound is on by default. Adding time plays one ba-dump per minute on the kid screen and on the phone you tap, so he learns that sound means more time out. Every open device chimes when the time out ends. Browsers only allow sound after one tap on each device, so tap the kid screen once after it opens.</p>
+<p>Screen is set on each device. Auto follows the device's dark mode. Older devices that don't have one, like an iOS 9 iPad, turn dark from 6 pm to 7 am. To change the kid screen, tap it and use the Screen button: it goes Auto, Dark, Light.</p>
 </section>
 </main>
 
@@ -549,6 +577,28 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
       return b.setAttribute('aria-pressed', String(b.dataset.snd === 'on' === sound));
     });
     $('kTap').hidden = !(sound && !live());
+  }
+  // Dark or light screen, chosen per device and kept in this browser. applyTheme() is in the <head>.
+  var THEMES = {
+    auto: 'Auto',
+    light: 'Light',
+    dark: 'Dark'
+  };
+  function themePick() {
+    var v = store('timeout-theme');
+    return Object.prototype.hasOwnProperty.call(THEMES, v) ? v : 'auto';
+  }
+  function thmUI() {
+    var v = themePick();
+    window.applyTheme();
+    $('kTheme').textContent = 'Screen: ' + THEMES[v];
+    all('[data-thm]').forEach(function (b) {
+      return b.setAttribute('aria-pressed', String(b.dataset.thm === v));
+    });
+  }
+  function setTheme(v) {
+    keep('timeout-theme', v);
+    thmUI();
   }
   function setSound(on) {
     sound = on;
@@ -972,6 +1022,25 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
       setSound(b.dataset.snd === 'on');
     });
   });
+  $('kTheme').addEventListener('click', function (e) {
+    e.stopPropagation();
+    var order = ['auto', 'dark', 'light'];
+    setTheme(order[(order.indexOf(themePick()) + 1) % order.length]);
+    showBar();
+  });
+  all('[data-thm]').forEach(function (b) {
+    return b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setTheme(b.dataset.thm);
+    });
+  });
+  // Auto: follow the device's dark mode when it changes, and check the clock on devices that go by time of day.
+  var darkQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  if (darkQ && darkQ.addEventListener) darkQ.addEventListener('change', window.applyTheme);else if (darkQ && darkQ.addListener) darkQ.addListener(window.applyTheme);
+  setInterval(window.applyTheme, 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') window.applyTheme();
+  });
   document.addEventListener('click', unlock, true);
   document.addEventListener('touchend', unlock, true);
   if (!document.fullscreenEnabled) $('kFull').hidden = true;
@@ -1181,6 +1250,7 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
   }
   route();
   sndUI();
+  thmUI();
   if (mode === 'app') {
     if (cfg) startSync(cfg);else startLocal();
   }
