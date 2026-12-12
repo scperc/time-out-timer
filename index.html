@@ -27,19 +27,22 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 button:disabled{opacity:.4;cursor:default}
 a{color:inherit}
 [hidden]{display:none!important}
-.dial{--p:0;--n:1;position:relative;aspect-ratio:1;border-radius:50%;background:var(--track);display:grid;place-items:center}
-.dial .pie{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent calc((1 - var(--p))*1turn),var(--main) 0)}
-.dial.ticks .pie::after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from -.7deg,var(--bg) 0 1.4deg,transparent 0 calc(1turn/var(--n)))}
-.dial .hub{position:relative;width:9%;aspect-ratio:1;border-radius:50%;background:var(--ink)}
-.dial .check{position:absolute;inset:24%;display:none}
+.dial{--p:0;--n:1;position:relative;border-radius:50%;background:var(--track);display:grid;align-items:center;justify-items:center}
+.dial .pie{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;background:conic-gradient(transparent calc((1 - var(--p))*1turn),var(--main) 0)}
+.dial.ticks .pie::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;background:repeating-conic-gradient(from -.7deg,var(--bg) 0 1.4deg,transparent 0 calc(1turn/var(--n)))}
+.dial .hub{position:relative;width:9%;height:9%;border-radius:50%;background:var(--ink)}
+.dial .check{position:absolute;top:24%;right:24%;bottom:24%;left:24%;display:none}
 .dial.done .pie{background:var(--sun)}.dial.done .check{display:block}.dial.done .hub{display:none}
 .dial.pop{animation:pop .55s ease-out}
 @keyframes pop{35%{transform:scale(1.07)}}
+@supports not (background:conic-gradient(red,red)){.dial .pie,.blk{background:var(--main)}.blk.used{background:transparent}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script src="config.js"></script>
 </head>
 <body>
+<div id="tooOld" hidden style="padding:28px 22px;font:18px/1.5 -apple-system,Helvetica,sans-serif;color:#1d1a2b;background:#fff;min-height:100vh">This phone's browser is too old to run the time out timer. It needs iOS 10.3 or newer, or a current version of Chrome or Firefox.</div>
+<script>window.onerror=function(){var m=document.getElementById('tooOld');if(m&&!window.__booted)m.removeAttribute('hidden')};</script>
 
 <main id="start" hidden>
 <style>
@@ -47,7 +50,8 @@ a{color:inherit}
 #start h1{font-size:40px;line-height:1.05;margin:0;font-weight:600}
 #start p{margin:0;color:var(--mute);font-size:17px}
 #start .big{min-height:56px;font-size:18px;background:var(--main);color:#fff;border-radius:16px}
-#start .demo{display:flex;gap:10px}
+#start .demo{display:flex}
+#start .demo i+i{margin-left:10px}
 #start .demo i{width:44px;height:44px;border-radius:50%;background:var(--main)}
 #start .demo i:first-child{background:conic-gradient(var(--track) .35turn,var(--main) 0)}
 </style>
@@ -66,40 +70,41 @@ a{color:inherit}
 
 <main id="kid" class="blocks" hidden>
 <style>
-#kid{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;text-align:center;-webkit-user-select:none;user-select:none}
-#kTitle{position:fixed;top:14px;left:0;right:0;font:600 clamp(18px,3vmin,28px)/1.1 Fredoka,sans-serif;color:var(--mute)}
+#kid{min-height:100vh;min-height:100dvh;display:grid;align-items:center;justify-items:center;padding:24px;text-align:center;-webkit-user-select:none;user-select:none}
+#kTitle{position:fixed;top:14px;left:0;right:0;font:600 22px/1.1 Fredoka,sans-serif;font:600 clamp(18px,3vmin,28px)/1.1 Fredoka,sans-serif;color:var(--mute)}
 #kStage{position:relative;display:grid;justify-items:center;align-items:center;gap:4vmin}
-#kid .dial{width:min(34vh,62vw)}
-#kNum{font-size:min(30vw,34vh);line-height:.9;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
-#kNum.word{font-size:min(18vw,20vh)}
-#kStatus{font:600 clamp(20px,4vmin,40px)/1.1 Fredoka,sans-serif;color:var(--mute);margin-top:1.5vmin}
+#kid .dial{width:34vmin;height:34vmin;width:min(34vh,62vw);height:min(34vh,62vw)}
+#kNum{font-size:28vmin;font-size:min(30vw,34vh);line-height:.9;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+#kNum.word{font-size:16vmin;font-size:min(18vw,20vh)}
+#kStatus{font:600 28px/1.1 Fredoka,sans-serif;font:600 clamp(20px,4vmin,40px)/1.1 Fredoka,sans-serif;color:var(--mute);margin-top:1.5vmin}
 @media (orientation:landscape){
 #kid:not(.blocks) #kStage{grid-template-columns:auto auto;gap:5vw}
-#kid .dial{width:min(28vw,62vh)}
-#kNum{font-size:min(20vw,45vh)}
-#kNum.word{font-size:min(10vw,24vh)}
+#kid .dial{width:28vw;height:28vw;width:min(28vw,62vh);height:min(28vw,62vh)}
+#kNum{font-size:20vw;font-size:min(20vw,45vh)}
+#kNum.word{font-size:10vw;font-size:min(10vw,24vh)}
 }
 #kid.blocks .dial,#kid:not(.blocks) #kBlocks{display:none}
-#kid.blocks .tbox{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:.35em}
-#kid.blocks #kNum{font-size:min(20vw,15vh)}
-#kid.blocks #kNum.word{font-size:min(14vw,12vh)}
-#kid.blocks #kStatus{font-size:clamp(22px,5vmin,48px);margin:0}
-.blocks-box{--s:120px;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--s)*.2)}
-.br{display:flex;gap:calc(var(--s)*.2)}
+#kid.blocks .tbox{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap}
+#kid.blocks #kStatus{margin-left:.35em!important}
+#kid.blocks #kNum{font-size:15vmin;font-size:min(20vw,15vh)}
+#kid.blocks #kNum.word{font-size:12vmin;font-size:min(14vw,12vh)}
+#kid.blocks #kStatus{font-size:32px;font-size:clamp(22px,5vmin,48px);margin:0}
+.blocks-box{--s:120px;display:grid;justify-items:start;grid-gap:calc(var(--s)*.2)}
+.br{display:grid;grid-auto-flow:column;grid-auto-columns:var(--s);grid-gap:calc(var(--s)*.2)}
 .br:nth-child(2n):not(:last-child){margin-bottom:calc(var(--s)*.3)}
-.blk{--f:1;position:relative;width:var(--s);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--track) calc((1 - var(--f))*1turn),var(--main) 0)}
-.blk.used{background:transparent;box-shadow:inset 0 0 0 max(3px,calc(var(--s)*.06)) var(--line)}
-.blk.used::after{content:"";position:absolute;left:38%;top:22%;width:24%;height:44%;border:solid var(--mute);border-width:0 max(3px,calc(var(--s)*.07)) max(3px,calc(var(--s)*.07)) 0;transform:rotate(45deg);border-radius:2px}
+.blk{--f:1;position:relative;width:var(--s);height:var(--s);border-radius:50%;background:conic-gradient(var(--track) calc((1 - var(--f))*1turn),var(--main) 0)}
+.blk.used{background:transparent;box-shadow:inset 0 0 0 4px var(--line);box-shadow:inset 0 0 0 max(3px,calc(var(--s)*.06)) var(--line)}
+.blk.used::after{content:"";position:absolute;left:38%;top:22%;width:24%;height:44%;border:solid var(--mute);border-width:0 5px 5px 0;border-width:0 max(3px,calc(var(--s)*.07)) max(3px,calc(var(--s)*.07)) 0;transform:rotate(45deg);border-radius:2px}
 .blk.new{animation:drop .6s ease-out both}
-.blk b{position:absolute;inset:19%;border-radius:50%;background:var(--bg);display:none;place-items:center;font:700 calc(var(--s)*.36)/1 Fredoka,sans-serif;color:var(--ink);letter-spacing:-.02em}
+.blk b{position:absolute;top:19%;right:19%;bottom:19%;left:19%;border-radius:50%;background:var(--bg);display:none;align-items:center;justify-items:center;font:700 calc(var(--s)*.36)/1 Fredoka,sans-serif;color:var(--ink);letter-spacing:-.02em}
 .blk.cnt b{display:grid}
 @keyframes drop{0%{transform:scale(0);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:none}}
-.bub{position:absolute;top:-6vmin;left:50%;translate:-50% 0;font:700 clamp(28px,7vmin,72px)/1 Fredoka,sans-serif;color:#1d1a2b;background:var(--sun);border-radius:999px;padding:8px 24px;animation:up 1.8s forwards;pointer-events:none;z-index:2;white-space:nowrap}
+.bub{position:absolute;top:-6vmin;left:0;right:0;margin:0 auto;width:-webkit-max-content;width:max-content;font:700 40px/1 Fredoka,sans-serif;font:700 clamp(28px,7vmin,72px)/1 Fredoka,sans-serif;color:#1d1a2b;background:var(--sun);border-radius:999px;padding:8px 24px;animation:up 1.8s forwards;pointer-events:none;z-index:2;white-space:nowrap}
 .bub.neg{background:var(--track);color:var(--ink)}
 @keyframes up{0%{opacity:0;transform:translateY(24px) scale(.8)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-36px)}}
-#kBar{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 12px}
+#kBar{position:fixed;bottom:14px;left:0;right:0;display:grid;grid-auto-flow:column;justify-content:center;grid-gap:8px;padding:0 12px}
 .ghost{min-height:44px;padding:0 16px;font-size:14px;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;text-decoration:none;display:inline-flex;align-items:center;font-weight:700}
-.kfoot{position:fixed;bottom:66px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.kfoot{position:fixed;bottom:66px;left:0;right:0;display:grid;justify-items:center;grid-gap:6px;pointer-events:none}
 #kSync{font-size:14px;color:var(--mute)}
 .hint{font-size:14px;font-weight:700;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
 </style>
@@ -120,14 +125,15 @@ a{color:inherit}
 <main id="remote" hidden>
 <style>
 #remote{max-width:560px;margin:0 auto;padding:16px 16px 48px}
-#remote header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#remote header{display:flex;align-items:center;flex-wrap:wrap}
+#remote header>*+*{margin-left:10px}
 #remote h1{font-size:24px;line-height:1.1;margin:0;flex:1 1 auto;font-weight:600}
 .pill{font-size:13px;padding:4px 12px;border-radius:999px;background:var(--track);color:var(--mute);font-weight:700;white-space:nowrap}
 .pill[data-k=live]{color:var(--ink)}
 .pill[data-k=live]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--main);margin-right:6px;vertical-align:1px}
 .status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:20px;border-radius:24px;background:var(--card);margin:16px 0 12px}
-.status .dial{width:clamp(88px,26vw,140px)}
-#rBig{font:700 clamp(64px,22vw,120px)/.9 Fredoka,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.status .dial{width:112px;height:112px;width:clamp(88px,26vw,140px);height:clamp(88px,26vw,140px)}
+#rBig{font:700 80px/.9 Fredoka,sans-serif;font:700 clamp(64px,22vw,120px)/.9 Fredoka,sans-serif;letter-spacing:-.02em;white-space:nowrap}
 #rSub{color:var(--mute);margin-top:10px;font-weight:600}
 .adds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .adds button{background:var(--main);color:#fff}
@@ -143,15 +149,15 @@ input{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 14px;bord
 .seg button{background:transparent;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:16px}
-.sw button{background:var(--track);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;font-size:15px;border:2px solid transparent}
+.sw button{background:var(--track);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0 6px;font-size:15px;border:2px solid transparent}
 .sw button[aria-pressed=true]{border-color:var(--ink)}
-.sw i{width:16px;height:16px;border-radius:50%;flex:none}
+.sw i{width:16px;height:16px;border-radius:50%;flex:none;margin-right:6px}
 .setup p{color:var(--mute);margin:12px 0 0}
 .qr{background:var(--card);border-radius:20px;padding:16px;margin-bottom:20px}
 .qr .seg{margin-bottom:12px;background:var(--bg)}
 .qr .seg button[aria-pressed=true]{background:var(--track)}
 .qrrow{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;align-items:center}
-#qrBox{background:#fff;border-radius:12px;padding:2px;aspect-ratio:1;display:grid;place-items:center;color:#686379;font-size:13px;text-align:center}
+#qrBox{background:#fff;border-radius:12px;padding:2px;min-height:128px;display:grid;align-items:center;justify-items:center;color:#686379;font-size:13px;text-align:center}
 #qrBox svg{display:block;width:100%;height:auto}
 .qr p{margin:0 0 10px}
 #rCopy{background:var(--ink);color:var(--bg)}
@@ -252,7 +258,7 @@ if(code)keepCode();
 const num=(v,d=0)=>typeof v==='number'&&isFinite(v)?v:d;
 function norm(d){
   if(!d||typeof d!=='object')return blank();
-  return {name:typeof d.name==='string'?d.name.slice(0,30):"",look:d.look==='clock'?'clock':'blocks',color:Object.hasOwn(COLORS,d.color)?d.color:'blue',secs:['off','last10','all'].includes(d.secs)?d.secs:'all',
+  return {name:typeof d.name==='string'?d.name.slice(0,30):"",look:d.look==='clock'?'clock':'blocks',color:Object.prototype.hasOwnProperty.call(COLORS,d.color)?d.color:'blue',secs:['off','last10','all'].includes(d.secs)?d.secs:'all',
     bank:Math.max(0,num(d.bank)),total:Math.max(0,num(d.total)),running:d.running===true,paused:d.paused===true,endsAt:num(d.endsAt)};
 }
 const rem=s=>s.running?Math.max(0,(s.endsAt-Date.now())/1000):s.bank;
@@ -285,7 +291,7 @@ function pause(){act(s=>{if(ph(s)!=='run')return false;s.bank=Math.ceil(rem(s));
 function clear(){act(s=>{if(ph(s)==='empty'&&!s.running)return false;reset(s)})}
 
 const live=()=>sound&&ac&&ac.state==='running';
-function tone(f,t0,d,v=.3){if(!sound||!ac)return;try{const t=ac.currentTime+t0,g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d);g.connect(ac.destination);for(const [m,a] of [[1,1],[2,.25],[3,.08]]){const o=ac.createOscillator(),h=ac.createGain();o.type='sine';o.frequency.value=f*m;h.gain.value=a;o.connect(h).connect(g);o.start(t);o.stop(t+d+.05)}}catch(e){}}
+function tone(f,t0,d,v=.3){if(!sound||!ac)return;try{const t=ac.currentTime+t0,g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d);g.connect(ac.destination);for(const [m,a] of [[1,1],[2,.25],[3,.08]]){const o=ac.createOscillator(),h=ac.createGain();o.type='sine';o.frequency.value=f*m;h.gain.value=a;o.connect(h);h.connect(g);o.start(t);o.stop(t+d+.05)}}catch(e){}}
 function unlock(){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().then(sndUI,sndUI)}catch(e){}sndUI()}
 function sndUI(){
   $('kSound').textContent=sound?'Sound on':'Sound off';$('kSound').setAttribute('aria-pressed',String(sound));
@@ -322,7 +328,7 @@ function sizeBlocks(n){
   $('kBlocks').style.setProperty('--s',Math.max(18,s)+'px');
 }
 function buildBlocks(n,anim,from){
-  const old=from??(curN<0?0:curN),rows=[];
+  const old=from!==undefined?from:(curN<0?0:curN),rows=[];
   for(let r=0;r*5<n;r++){let h='';for(let i=r*5;i<Math.min(n,r*5+5);i++)h+='<div class="blk'+(anim&&i>=old?' new" style="animation-delay:'+(i-old)*GAP/1000+'s':'')+'"><b></b></div>';rows.push('<div class="br">'+h+'</div>')}
   $('kBlocks').innerHTML=rows.join('');
   blks=[...$('kBlocks').querySelectorAll('.blk')];curN=n;sizeBlocks(n);
@@ -377,13 +383,14 @@ function render(full){
   prevPh=p;
 }
 
+function loadScript(src){return new Promise((ok,no)=>{const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=()=>no({code:'load'});document.head.appendChild(el)})}
 async function drawQR(){
   if(!code||localMode)return;
   const url=linkFor(qrWhich);
   $('rUrl').textContent=url;
   $('qrText').textContent=qrWhich==='kid'?"Scan with the tablet's camera. It opens straight to the kid screen.":"Scan with the other parent's phone camera. It opens this remote, connected to the same timer.";
   for(const b of document.querySelectorAll('[data-qr]'))b.setAttribute('aria-pressed',String(b.dataset.qr===qrWhich));
-  try{const m=await import('./vendor/qrcode.mjs');const q=m.default(0,'M');q.addData(url);q.make();$('qrBox').innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true})}
+  try{if(!window.qrcode)await loadScript('vendor/qrcode.js');const q=window.qrcode(0,'M');q.addData(url);q.make();$('qrBox').innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true})}
   catch(e){$('qrBox').textContent='QR code unavailable. Use Copy link.'}
 }
 
@@ -430,17 +437,19 @@ async function startSync(cfg){
   setSync('wait');drawQR();
   const slow=setTimeout(()=>{if(!ready)setSync('slow')},10000);
   try{
-    const {initializeApp}=await import('./vendor/firebase-app.js');
-    const {getFirestore,doc,onSnapshot,setDoc}=await import('./vendor/firebase-firestore.js');
-    const r=doc(getFirestore(initializeApp(cfg)),'rooms',code);
-    ref={set:d=>setDoc(r,d)};
-    onSnapshot(r,{includeMetadataChanges:true},snap=>{
+    // Firebase 8's classic builds, so old iPhones (iOS 10.3+) can run it. snap.exists is a property in this API.
+    if(!window.firebase)await loadScript('vendor/firebase-app.js');
+    if(!window.firebase.firestore)await loadScript('vendor/firebase-firestore.js');
+    window.firebase.initializeApp(cfg);
+    const r=window.firebase.firestore().collection('rooms').doc(code);
+    ref={set:d=>r.set(d)};
+    r.onSnapshot({includeMetadataChanges:true},snap=>{
       const fresh=!snap.metadata.fromCache;
       if(fresh&&!ready){clearTimeout(slow);ready=true;setSync('live')}
       if(snap.metadata.hasPendingWrites)return;
       const old=S,quiet=!seenLive;if(fresh)seenLive=true;
       if(quiet)animOK=false;
-      S=norm(snap.exists()?snap.data():null);
+      S=norm(snap.exists?snap.data():null);
       if(!quiet)changed(old,S);
       render(true);
       if(seenLive)animOK=true;
@@ -458,6 +467,7 @@ else{mode='start';$('sNoCfg').hidden=false}
 route();sndUI();
 if(mode==='app'){if(cfg)startSync(cfg);else startLocal()}
 setInterval(()=>{if(mode==='app')render(false)},250);
+window.__booted=true;
 }
 </script>
 </body>
